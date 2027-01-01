@@ -398,11 +398,24 @@ gearBtn.addEventListener("click", () => {
   kickModelPreload();
 });
 
-/* v26：首屏空闲预载已撤，改由「点齿轮那一刻」触发（见上面 gearBtn 的 kickModelPreload）。
-   业主原话：「重点是放在彩蛋里，点击那个页面的时候先要模型先预加载在后台先。」
-   —— 也就是说只在真的要进彩蛋时才下，不替所有看烟花的访客白花 7.66MB 流量，
-      也不跟首屏烟花抢那点带宽。
-   注：这一块原先是 load 后 5 秒就自动开跑（v25 的做法），已停用。 */
+/* v26（业主二次澄清）：**一打开网站就开始在后台预载比心拍照的识别模型**，不用等点齿轮。
+   业主原话：「我的意思是一点开这个网站就先预加载那个比心拍照那个模型。」
+   所以这里在 window load 之后 1.5 秒起跑 —— 留出一丁点时间让首屏烟花先起步，
+   别在第一帧就抢带宽；点齿轮那条（上面 gearBtn）留作双保险，先起了会自动跳过。
+   三条保护：
+     · 省流量模式（saveData）/ 2G 直接跳过；
+     · 预载失败是静默的，不影响任何流程；
+     · 并发只有 2（见 js\egg3.js 的 preload），剩下的带宽留给烟花和字体。 */
+(function kickModelPreloadOnStart(){
+  try {
+    var conn = navigator.connection;
+    if (conn && conn.saveData) return;
+    if (conn && conn.effectiveType && /^(slow-2g|2g)$/.test(conn.effectiveType)) return;
+    var run = function () { setTimeout(kickModelPreload, 1500); };
+    if (document.readyState === "complete") run();
+    else window.addEventListener("load", run);
+  } catch (e) {}
+})();
 $("panelClose").addEventListener("click", closePanel);
 
 /* v17：面板里「换一个」按钮随身份门删了，这里不再有 switchWho */
