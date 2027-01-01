@@ -28,7 +28,7 @@
 <!-- 比心照片预览层（v31）：长相归 WorkBuddy -->
 <link rel="stylesheet" href="./css/preview.css?v=32">
 <!-- 管理员照片墙（v31）：长相归 WorkBuddy -->
-<link rel="stylesheet" href="./css/admin.css?v=32">
+<link rel="stylesheet" href="./css/admin.css?v=36">
 <!-- 进站开场进度条（v34）：豆包新文件，只有 #bootMask 一个块 -->
 <link rel="stylesheet" href="./css/boot.css?v=34">
 </head>
@@ -581,14 +581,24 @@
 <div class="admin" id="adminPage" aria-hidden="true" role="dialog" aria-modal="true" aria-label="比心照片管理">
   <div class="admin-bg" aria-hidden="true"></div>
   <header class="admin-head">
-    <p class="admin-kicker">PRIVATE · 仅本机可见</p>
+    <p class="admin-kicker">ADMIN · 管理员</p>
     <h2 class="admin-title">比心照片管理</h2>
-    <p class="admin-sub">这台设备上一共 <b id="admCount">0</b> 张</p>
+    <!-- v36：两台设备拍的都想要，所以分两个视图。
+         本机 = 这台设备这个浏览器拍的（IndexedDB）
+         全员 = 所有访客拍完自动传上云的那些（Supabase Storage） -->
+    <div class="admin-tabs" id="admTabs" role="tablist">
+      <button class="admin-tab is-on" id="admTabLocal" data-tab="local" type="button" role="tab">本机 <b id="admCount">0</b></button>
+      <button class="admin-tab" id="admTabCloud" data-tab="cloud" type="button" role="tab">全员 <b id="admCloudCount">0</b></button>
+    </div>
+    <p class="admin-sub" id="admSub">这台设备上一共 0 张</p>
   </header>
   <ul class="admin-grid" id="admGrid"></ul>
+  <ul class="admin-grid" id="admCloudGrid" hidden></ul>
   <p class="admin-empty" id="admEmpty">还没有照片。先去彩蛋第三页比个心拍一张。</p>
+  <p class="admin-empty" id="admCloudEmpty" hidden>云端还是空的。等有人拍完照、自动传上去就会出现在这里。</p>
   <footer class="admin-foot">
-    <button class="admin-btn admin-btn--danger" id="admClear" type="button">清空全部</button>
+    <button class="admin-btn admin-btn--danger" id="admClear" type="button">清空本机</button>
+    <button class="admin-btn admin-btn--ghost" id="admRetry" type="button">补传未上传</button>
     <button class="admin-btn" id="admExit" type="button">退出管理</button>
   </footer>
 </div>
@@ -620,15 +630,19 @@
 <!-- 彩蛋第二页（v21）：哭 3 次 / 但 笑一整年。必须在 egg.js 之后（egg.js 负责把页面推进来） -->
 <script src="./js/egg2.js?v=28"></script>
 <!-- 彩蛋第三页（v24）：比心 iframe 的懒加载 + 礼物盒编排。归豆包。 -->
-<script src="./js/egg3.js?v=33"></script>
+<script src="./js/egg3.js?v=36"></script>
 <!-- 彩蛋第四页（v29）：年度总结。归 DeepSeek；依赖 index.html 里的 #sumPage 骨架。 -->
 <script src="./js/sum.js?v=29"></script>
 <!-- 比心照片存储（v31）：IndexedDB 封装，归 DeepSeek。管理员模式靠它读照片。 -->
-<script src="./js/photo_store.js?v=31"></script>
+<script src="./js/photo_store.js?v=36"></script>
+<!-- 照片上云（v36）：Supabase Storage 上传 + 补传队列，归豆包。
+     必须在 photo_store.js 之后（补传时要从 IndexedDB 里现读 Blob），
+     也必须在 egg3.js 之前（egg3 拍照时直接调 PHOTO_CLOUD）。 -->
+<script src="./js/photo_cloud.js?v=36"></script>
 <!-- 管理员照片墙渲染（v31）：归 DeepSeek，只出 .admin-cell，不管存储 -->
 <script src="./js/admin_ui.js?v=31"></script>
 <!-- 管理页接线（v31）：口令落地、开合、下载、删除。归豆包。 -->
-<script src="./js/admin.js?v=31"></script>
+<script src="./js/admin.js?v=36"></script>
 <!-- 照片大图预览层（v31）：父页承接 iframe 交上来的照片，归豆包 -->
 <script src="./js/picview.js?v=32"></script>
 <!-- 音频中枢（v30）：音效 + BGM + 静音开关。归豆包。

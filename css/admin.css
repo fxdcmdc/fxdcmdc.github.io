@@ -209,3 +209,117 @@
   .admin{ padding: 30px 16px 0; }
   .admin-grid{ grid-template-columns: repeat(2, 1fr); gap: 10px; }
 }
+
+/* ============================================================
+   v36 · 豆包补 —— 「本机 / 全员」两个视图
+   归 WorkBuddy 的文件，上面是契约；这一段是豆包为了把云端照片塞进来
+   临时补的，WorkBuddy 接手时可以把配色统一一下，但类名请保住：
+     .admin-tabs / .admin-tab / .is-on
+     .admin-cell__who / .admin-cell__at
+     .admin-btn--ghost
+   ============================================================ */
+
+.admin-tabs{
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0 7px;
+}
+
+.admin-tab{
+  padding: 6px 17px;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: .08em;
+  color: rgba(255, 236, 200, .58);
+  background: rgba(22, 18, 14, .6);
+  border: 1px solid rgba(255, 214, 140, .22);
+  border-radius: 999px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color .2s ease, border-color .2s ease, background .2s ease;
+}
+
+.admin-tab b{
+  margin-left: 2px;
+  font-weight: 600;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-tab:hover{ color: rgba(255, 236, 200, .86); border-color: rgba(255, 214, 140, .46); }
+
+.admin-tab.is-on{
+  color: #f6e6c6;
+  border-color: rgba(255, 214, 140, .68);
+  background: rgba(255, 214, 140, .14);
+}
+
+.admin-tab.is-on b{ color: #f2c766; }
+
+/* 云端那格的「谁拍的」（左上）和「什么时候」（右下） */
+.admin-cell__who{
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  max-width: calc(100% - 12px);
+  padding: 1px 6px;
+  box-sizing: border-box;
+  font-size: 10px;
+  letter-spacing: .06em;
+  color: rgba(255, 236, 200, .94);
+  background: rgba(10, 8, 6, .66);
+  border: 1px solid rgba(255, 214, 140, .32);
+  border-radius: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-cell__at{
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 1px 6px;
+  font-size: 9.5px;
+  letter-spacing: .04em;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 236, 200, .8);
+  background: rgba(10, 8, 6, .62);
+  border: 1px solid rgba(255, 214, 140, .22);
+  border-radius: 3px;
+}
+
+/* 两个网格、两个空态各管各的：hidden 一律压过上面的 display 规则。
+   不写这条的话 .admin.is-empty .admin-empty{display:flex} 会同时放出两个空态，
+   面板上会出现两句话叠在一起。 */
+.admin-empty[hidden],
+.admin-grid[hidden]{
+  display: none !important;
+}
+
+/* 补传按钮：低调一档，别跟「退出管理」抢注意力 */
+.admin-btn--ghost{
+  color: rgba(255, 236, 200, .68);
+  border-color: rgba(255, 214, 140, .2);
+  background: transparent;
+}
+
+.admin-btn--ghost:hover{
+  background: rgba(255, 214, 140, .08);
+  border-color: rgba(255, 214, 140, .42);
+}
+
+.admin-btn:disabled{
+  opacity: .5;
+  cursor: default;
+  transform: none;
+}
+
+/* 横屏矮屏：tab 和角标再收一档 */
+@media (max-height: 480px){
+  .admin-tabs{ margin: 6px 0 4px; gap: 6px; }
+  .admin-tab{ padding: 4px 13px; font-size: 11px; }
+  .admin-cell__who{ font-size: 9px; padding: 0 5px; left: 4px; top: 4px; }
+  .admin-cell__at{ font-size: 8.5px; padding: 0 5px; right: 4px; bottom: 4px; }
+}

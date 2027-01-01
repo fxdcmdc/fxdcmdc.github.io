@@ -157,6 +157,58 @@
      iframe 只负责拍、只负责把图递上来；它自己那张相纸在嵌入模式下不再显示。 */
   var previewUrl = 0;
 
+  /* ---------- v36：一张照片两处落地 ----------
+     业主原话：「只要你拍了，无论保不保存，它都会存在那个网页上面，
+     我能通过管理员那个入口去查看到他们谁拍了照片。」
+
+     顺序是刻意的：**先本机、后云端**。
+       本机（IndexedDB）毫秒级，写进去就等于这张「成了」；
+       云端（Supabase 欧洲节点）实测 400~870ms，还可能失败。
+     云端要是先失败、再卡住流程，人就会觉得「点完没反应」。
+     所以云端永远是「扔出去就不管」，成功了再回头给本机那条打记号。
+
+     还有一个坑：轮询兜底那条路（pickFramePic）只拿得到 blob: 地址、
+     拿不到 Blob 本体。没有 Blob 就没法上传，只能存本机 —— 这是已知取舍，
+     正常路径（iframe postMessage 递 blob）不受影响。 */
+  function shotWho() {
+    try {
+      if (global.SHOT_WHO) {
+        var s = String(global.SHOT_WHO).replace(/[\s\r\n]+/g, " ").trim();
+        if (s) return s.slice(0, 12);
+      }
+    } catch (e) {}
+    return "匿名";
+  }
+
+  function saveShot(blob) {
+    if (!blob || !blob.size) return;
+    var who = shotWho();
+
+    var localP = null;
+    try {
+      if (global.ADMIN && global.ADMIN.save) localP = global.ADMIN.save(blob, { who: who });
+    } catch (e) { localP = null; }
+
+    if (!(global.PHOTO_CLOUD && global.PHOTO_CLOUD.ready)) return;
+
+    var cloudP = null;
+    try { cloudP = global.PHOTO_CLOUD.upload(blob, who); } catch (e) { return; }
+
+    if (localP && localP.then) {
+      localP.then(function (id) {
+        cloudP.then(function (res) {
+          try {
+            if (id !== null && id !== undefined && global.PHOTO_STORE && global.PHOTO_STORE.markCloud) {
+              global.PHOTO_STORE.markCloud(id, res.url, res.name);
+            }
+          } catch (e) {}
+        }).catch(function () { /* 传不上去就留在本机，下次开站补传 */ });
+      }).catch(function () {});
+    } else {
+      cloudP.catch(function () {});
+    }
+  }
+
   function offerPreview(p) {
     var url = (p && p.url) || "";
     var blob = (p && p.blob) || null;
@@ -178,10 +230,9 @@
       return;
     }
 
-    /* 顺手存一份进本机照片库，管理员模式要能翻到这张 */
-    try {
-      if (blob && global.ADMIN && global.ADMIN.save) global.ADMIN.save(blob, {});
-    } catch (e) {}
+    /* v36：存一份（本机必成 + 云端尽力）。业主的要求是「拍完就存，
+       保不保存都存」，所以这一步放在预览之前，人还没点任何按钮就已经落库了。 */
+    saveShot(blob);
 
     if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch (e) {} }
     previewUrl = ownUrl ? url : 0;

@@ -65,10 +65,39 @@
     meta = meta || {};
     return withStore("readwrite").then(function (st) {
       return new Promise(function (resolve, reject) {
-        var rec = { at: Date.now(), w: meta.w || 0, h: meta.h || 0, blob: blob };
+        /* v36：多存两个字段 —— who（谁拍的，管理员页要显示）、
+           cloud（云端地址，传成功才填）。老记录没这两个字段，
+           读出来当匿名 / 未上传处理，不需要升 DB 版本。 */
+        var rec = {
+          at: Date.now(),
+          w: meta.w || 0,
+          h: meta.h || 0,
+          who: meta.who || "匿名",
+          cloud: "",
+          blob: blob
+        };
         var req = st.add(rec);
         req.onsuccess = function () { resolve(req.result); };
         req.onerror = function () { reject(req.error); };
+      });
+    });
+  }
+
+  /* 云端传成功之后回来打个记号，避免下次开站重复上传同一张 */
+  function markCloud(id, url, name) {
+    return withStore("readwrite").then(function (st) {
+      return new Promise(function (resolve, reject) {
+        var g = st.get(id);
+        g.onsuccess = function () {
+          var rec = g.result;
+          if (!rec) { resolve(); return; }
+          rec.cloud = url || "";
+          rec.cloudName = name || "";
+          var p = st.put(rec);
+          p.onsuccess = function () { resolve(); };
+          p.onerror = function () { reject(p.error); };
+        };
+        g.onerror = function () { reject(g.error); };
       });
     });
   }
@@ -85,6 +114,9 @@
               at: x.at,
               w: x.w,
               h: x.h,
+              who: x.who || "匿名",
+              cloud: x.cloud || "",
+              cloudName: x.cloudName || "",
               url: URL.createObjectURL(x.blob),
               blob: x.blob
             };
@@ -153,6 +185,7 @@
     clear: clear,
     count: count,
     release: release,
-    prune: prune
+    prune: prune,
+    markCloud: markCloud
   };
 })();
