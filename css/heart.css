@@ -417,6 +417,46 @@ a.heart-btn{text-decoration:none;display:inline-flex;align-items:center;justify-
   #rotateTip .heart-rotate__title{font-size:15px}
 }
 
+/* ============================================================
+   v25 修（豆包 · 2027-01-01 深夜）—— iPhone 横屏比心页上下被裁
+   ------------------------------------------------------------
+   业主 iPhone Safari 实拍（截图 _临时\业主反馈_0101\C_iPhoneSafari_比心页_上下被裁.png）：
+     拍立得顶到屏幕最上沿、日期条下面就没了；底下「开相机」「保存这张」两个按钮
+     被切掉一半，根本点不到。
+
+   根因是两条媒体查询同时命中、互相打架：
+     · 386 行 `(orientation:landscape) and (max-width:520px)`  → 排成**竖列**（column）
+     · 399 行 `(orientation:landscape) and (max-height:430px)` → 按**横排**算纸宽（48vw ≈ 230）
+   而 iframe 在 844×390 主站横屏下只有约 480 宽，两条都命中；
+   399 行写在后面，纸宽赢了（230），但 flex-direction 只有 386 行设过（column）——
+   于是「竖排布局 + 横排尺寸」：拍立得 240 + 提示条 + 两个按钮，纵向 370+ 装不进 354 的 iframe，
+   上下一起被裁。本地 headless 用的窗口比真机矮得少，所以一直没暴出来。
+
+   修法：扁空间（横屏矮屏）里，只要宽度够 → 强制回到横排；
+   真的太窄（<420）就继续竖排，但把高度预算留够（170px 而不是 250px），两种都不会溢出。
+   ============================================================ */
+
+/* 极窄横屏（<420 宽）：仍竖排，但高度预算放宽，别再顶出去 */
+@media (orientation:landscape) and (max-height:430px) and (max-width:419px){
+  .polaroid{
+    --pw:min(86vw, 420px, calc((100vh - 170px) / .955));
+    --pw:min(86vw, 420px, calc((100dvh - 170px) / .955));
+  }
+}
+
+/* 扁但够宽（≥420，含 844×390 里那个 ~480 的 iframe）：改回横排，竖排必溢出 */
+@media (orientation:landscape) and (max-height:430px) and (min-width:420px){
+  .heart-screen{flex-direction:row;align-items:center;gap:14px}
+  .heart-side{
+    flex:1 1 auto;width:auto;min-width:0;max-width:220px;
+    align-self:stretch;max-height:none;margin:0;padding:0;
+  }
+  .heart-actions{flex-direction:column;width:100%;margin-top:auto}
+  .heart-actions .heart-btn{flex:none;width:100%}
+  .heart-hint{justify-content:flex-start}
+  .heart-result__img{max-width:100%}
+}
+
 /* ---------- 竖屏矮屏兜底（横屏提示出现时也别溢出） ---------- */
 @media (orientation:portrait) and (max-height:430px){
   .polaroid{--pw:min(70vw, 260px, calc((100vh - 210px) / .955));--pw:min(70vw, 260px, calc((100dvh - 210px) / .955))}

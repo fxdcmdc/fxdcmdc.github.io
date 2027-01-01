@@ -77,7 +77,11 @@
   <form id="loginForm" novalidate>
     <fieldset>
       <label for="pwd">管理口令</label>
-      <input id="pwd" type="password" autocomplete="off" spellcheck="false" placeholder="输入口令">
+      <!-- v25 修：这里原来 type="password"。手机上（iOS/安卓）密码框会禁用中文输入法，
+           只能打英文数字，而口令「专属静静尼的小彩蛋」是中文，业主根本输不进去。
+           改成 type="text" 明文显示 —— 口令长，明文反而好核对是不是输错字。
+           别再改回 password，改了手机就又打不了中文。 -->
+      <input id="pwd" type="text" inputmode="text" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="输入口令">
     </fieldset>
     <div class="panel-foot">
       <button class="enter" id="enterBtn" type="submit">进入</button>
