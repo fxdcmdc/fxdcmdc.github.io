@@ -171,11 +171,25 @@
      拿不到 Blob 本体。没有 Blob 就没法上传，只能存本机 —— 这是已知取舍，
      正常路径（iframe postMessage 递 blob）不受影响。 */
   function shotWho() {
+    /* 优先**现读输入框**，不依赖 init() 里那次事件绑定。
+       线上实测踩过：绑定在 GitHub Pages 上没接住（同一份代码在 127.0.0.1 却正常），
+       拍照那一刻直接读 DOM 最保险 —— 多一层兜底，总比整张照片退化成「匿名」好。 */
+    try {
+      var el = global.document && global.document.getElementById("egg3WhoIn");
+      if (el) {
+        var v0 = String(el.value || "").replace(/[\s\r\n]+/g, " ").trim().slice(0, 12);
+        if (v0) return v0;
+      }
+    } catch (e) {}
     try {
       if (global.SHOT_WHO) {
         var s = String(global.SHOT_WHO).replace(/[\s\r\n]+/g, " ").trim();
         if (s) return s.slice(0, 12);
       }
+    } catch (e) {}
+    try {
+      var ls = localStorage.getItem("ny27-who");
+      if (ls) return String(ls).slice(0, 12);
     } catch (e) {}
     return "匿名";
   }
@@ -470,22 +484,36 @@
 
     if (LID) LID.addEventListener("click", openGift);
 
-    /* v37：署名输入 —— 存进 window.SHOT_WHO，saveShot() 里的 shotWho() 读的就是它。
-       同时记 localStorage，同一台设备下次进来自动填回，不用重打。
-       不做这个的话云端每张都是「匿名」，业主「看到谁拍的」就等于没做。 */
-    var WHO_IN = $("egg3WhoIn");
-    if (WHO_IN) {
-      var whoSaved = "";
-      try { whoSaved = localStorage.getItem("ny27-who") || ""; } catch (e) {}
-      if (whoSaved) { WHO_IN.value = whoSaved; global.SHOT_WHO = whoSaved; }
-      WHO_IN.addEventListener("input", function () {
-        var v = String(WHO_IN.value || "").replace(/[\s\r\n]+/g, " ").trim().slice(0, 12);
+    /* v37：署名 —— 走 document 级事件委托，不押在 init() 的执行时机上。
+       实测过：直接把监听器绑在元素上，本地 127.0.0.1 能用，
+       线上 GitHub Pages 却没接住（派发 input 后值一直没写进去）。
+       委托到 document 之后两种环境都能收到。 */
+    if (!global.__whoBound) {
+      global.__whoBound = true;
+      var putWho = function (v) {
         global.SHOT_WHO = v;
         try {
           if (v) localStorage.setItem("ny27-who", v);
           else localStorage.removeItem("ny27-who");
         } catch (e) {}
-      });
+      };
+      document.addEventListener("input", function (e) {
+        var t = e.target;
+        if (!t || String(t.id || "").indexOf("egg3WhoIn") < 0) return;
+        putWho(String(t.value || "").replace(/[\s\r\n]+/g, " ").trim().slice(0, 12));
+      }, true);
+
+      /* 上次填过的名字自动回填，免得每次重打 */
+      var fillWho = function () {
+        var el = $("egg3WhoIn");
+        if (!el || el.value) return;
+        var w = "";
+        try { w = localStorage.getItem("ny27-who") || ""; } catch (e) {}
+        if (w) { el.value = w; global.SHOT_WHO = w; }
+      };
+      fillWho();
+      setTimeout(fillWho, 600);
+      document.addEventListener("DOMContentLoaded", fillWho);
     }
 
     /* 整块礼物区点一下也算开盒（盒盖小、手指粗，别让人戳三次才中） */
