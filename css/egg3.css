@@ -259,3 +259,109 @@
   .egg3-page.is-gift .egg3-cam{flex:1 1 auto}
   .egg3-gift__say{white-space:normal;text-align:center;max-width:78vw}
 }
+
+/* ==========================================================================
+   【W · 2027-01-01 WorkBuddy】宽屏（≥1200px 横屏）礼物组重排 —— 归 WorkBuddy
+   业主 D 图反馈：礼盒被裁在屏幕底、纸条与顶部感谢语隔着一大段黑、元素各自撒开。
+   做法：只在这一档里把 .egg3-gift 变成居中的纵向 flex 组（感谢语 → 纸条 → 礼盒），
+   纸条用 -30px 下边距把底边压在盒口上，礼盒做到 42vh 并与纸条一起垂直居中。
+   ★ 844×390、≤820 与竖屏完全不命中本段，上面的原有规则一个字都没动。
+   ★ .egg3-stage / .egg3-cam / iframe 宽高比、is-gift 让位逻辑、两条 opacity
+     transition 契约一律没碰。
+   ========================================================================== */
+@media (min-width:1200px) and (orientation:landscape){
+  .egg3-gift{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+  }
+  .egg3-gift__say{
+    position:relative;left:auto;top:auto;
+    order:0;
+    margin:0 0 56px;                 /* 感谢语到整组主体 56px（要求 40~70px） */
+    font-size:17px;padding:10px 22px;
+    transform:translateY(8px);
+  }
+  .egg3-gift.is-show .egg3-gift__say{transform:translateY(0)}
+
+  /* 纸条：横格纸 + 左侧淡红页边线 + 右下卷边，和 css\egg2.css 的便签同一套语言 */
+  .egg3-gift .egg3-card{
+    position:relative;left:auto;bottom:auto;
+    order:1;z-index:2;
+    width:min(46vh, 420px);
+    margin:0 0 -30px;                /* 底边压在盒口上 30px（要求 20~40px） */
+    padding:22px 30px 26px 44px;
+    border-radius:4px 7px 4px 4px;
+    background:
+      linear-gradient(to right, rgba(0,0,0,0) 0 31px, rgba(200,86,86,.20) 31px 32px, rgba(0,0,0,0) 32px),
+      repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 33.5px, rgba(74,66,56,.085) 33.5px 34.5px),
+      linear-gradient(162deg,#fdfbf4 0%,#f8f3e8 52%,#f4eede 100%);
+    background-position:0 0;
+    box-shadow:
+      0 22px 48px rgba(0,0,0,.52),
+      0 4px 10px rgba(0,0,0,.28),
+      inset 0 1px 0 rgba(255,255,255,.72),
+      inset 0 0 0 1px rgba(120,96,64,.07);
+    opacity:1;                       /* 不再整体淡入 */
+    transform:translateY(20px);
+    clip-path:inset(100% 0 0 0);     /* 从盒口向上抽出来 */
+    transition:clip-path .58s cubic-bezier(.22,.7,.3,1), transform .58s cubic-bezier(.22,.7,.3,1);
+  }
+  .egg3-gift .egg3-card.is-show{
+    clip-path:inset(0 0 0 0);
+    transform:translateY(0);
+    opacity:1;
+  }
+  .egg3-card::before{left:31px;top:14px;bottom:14px;background:rgba(200,86,86,.22)}
+  .egg3-card::after{
+    content:"";position:absolute;right:0;bottom:0;width:34px;height:34px;pointer-events:none;
+    background:linear-gradient(315deg, rgba(90,70,44,.14), rgba(90,70,44,0) 62%);
+    border-radius:0 0 7px 0;
+  }
+  .egg3-card__text{font-size:16px;line-height:34px}   /* 行高 = 横格间距 */
+  .egg3-card__sign{font-size:12px;margin-top:10px}
+
+  /* 礼盒：视口高 42%（要求 38%~46%），整组居中，绝不被裁出视口 */
+  .egg3-gift__box{
+    position:relative;left:auto;bottom:auto;
+    order:2;z-index:1;
+    width:min(56vh, 760px);
+    height:42vh;
+    margin:0;
+    transform-origin:center bottom;
+    transform:translateY(34px) scale(.92);
+    transition:transform .46s cubic-bezier(.2,.7,.3,1.06), opacity .38s ease;
+  }
+  .egg3-gift.is-show .egg3-gift__box{transform:translateY(0) scale(1);opacity:1}
+  /* 盖子与缎带按盒体比例放大，掀盖角度更实 */
+  .egg3-gift__box::before{
+    left:-2%;right:-2%;top:-3.2%;height:7%;
+    border-radius:10px;
+    box-shadow:0 10px 26px rgba(0,0,0,.48), inset 0 2px 0 rgba(255,255,255,.12),
+               inset 0 0 0 1px rgba(240,192,96,.28);
+  }
+  /* 掀盖：改绕中心转，只给很小角度 + 上抬。
+     盒子放大后盖条近 790px，若沿用 left center + -30deg，右端会抬近 400px，
+     变成一根斜长棍戳到感谢语（16:24 实拍踩过）；-7deg 仍是一根斜棍（16:28 实拍）。
+     现在 center bottom + -4deg，两端只差约 55px，整体平移 -18px，
+     看起来就是"盖子被掀起一条缝"，且不侵入上方 134px 的间隙。 */
+  .egg3-gift__box::before{transform-origin:center bottom}
+  .egg3-gift.is-open .egg3-gift__box::before{
+    transform:translateY(-18px) rotate(-4deg);
+    opacity:.82;
+  }
+  .egg3-gift__ribbon{
+    width:7%;top:-3.2%;bottom:0;
+    background:linear-gradient(to bottom, rgba(255,215,140,.96), rgba(240,192,96,.9) 48%, rgba(206,150,58,.8));
+    box-shadow:inset -2px 0 6px rgba(90,60,20,.28), 0 0 16px rgba(240,192,96,.14);
+  }
+  .egg3-gift__ribbon::after{
+    left:50%;top:-2.2vh;width:min(11vh,150px);height:min(4.4vh,60px);
+    transform:translateX(-50%);
+    background:radial-gradient(ellipse at 50% 50%, rgba(255,215,140,.92), rgba(240,192,96,.18) 62%, rgba(240,192,96,0) 76%);
+  }
+
+  /* 回去固定在右下角安全区：它原本在 .egg3-stage 内，absolute 的 right 是相对
+     820px 宽的舞台，2560 屏上离视口右边还有 870px，根本不在右下角。
+     改 fixed（.egg3-page 有 transform，会作 containing block，等价于相对整屏），
+     距视口右/下各 32px。 */
+  .egg3-exit{position:fixed;left:auto;top:auto;right:32px;bottom:32px}
+}

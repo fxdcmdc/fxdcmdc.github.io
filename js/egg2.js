@@ -37,6 +37,23 @@
   var decoA = document.getElementById("egg2DecoA");
   var decoB = document.getElementById("egg2DecoB");
   var notes = document.getElementById("egg2Notes");
+  var side = document.getElementById("egg2Side");
+  var stage = document.getElementById("egg2Stage");
+
+  /* D-14（2027-01-01）：宽屏要把「便签 + 侧槽」当一整组缩放/居中。
+     index.html 归豆包，这里只在运行时把 #egg2Notes、#egg2Side 包进
+     .egg2-group；ID、class、状态机、装饰节点全部不动。手机 844 上
+     .egg2-group 只是原 flex 布局的中性容器。 */
+  if (stage && notes && side) {
+    var group = stage.querySelector(".egg2-group");
+    if (!group) {
+      group = document.createElement("div");
+      group.className = "egg2-group";
+      stage.insertBefore(group, notes);
+      group.appendChild(notes);
+      group.appendChild(side);
+    }
+  }
 
   /* CSS v22 的切换：圆钮位移 .72s；圆钮 opacity .6s 延迟 + .34s = .94s；
      拍立得 .22s + .66s = .88s；B 便签 .1s + .58s = .68s；
@@ -166,25 +183,55 @@
   buildDeco(decoA, DECO_A);
   buildDeco(decoB, DECO_B);
 
+  /* D-14 宽屏整组的缩放倍率（CSS 变量，手机/竖屏=1）。宽屏画面② 时
+     整组还会左移 10.2×scale 来把「便签B + 照片」居中，装饰要预判这个落点。 */
+  function wideMetrics() {
+    var scale = 1;
+    if (page && window.getComputedStyle) {
+      var cs = window.getComputedStyle(page);
+      var v = parseFloat(cs.getPropertyValue("--wide-scale"));
+      if (isFinite(v) && v > 0) scale = v;
+    }
+    var wide = scale > 1.001;
+    return { scale: scale, shift: wide ? 10.2 * scale : 0, wide: wide };
+  }
+
   /* 贴着便签摆装饰。宽屏（便签左缘 x≥100）放左侧；窄竖屏放便签上方/两侧，
-     最后再 clamp 到视口里，任何尺寸都不至于跑出屏或全被便签盖住。 */
+     最后再 clamp 到视口里，任何尺寸都不至于跑出屏或全被便签盖住。
+     D-14：宽屏时装饰的尺寸、偏移也按 --wide-scale 一起放大；画面② 的 B 套
+     以「便签B 左缘」为基准，保证居中后左侧装饰仍在屏内（1366 也放得下）。 */
   function layoutDecos() {
     if (!page || !notes) return;
     var nr = notes.getBoundingClientRect();
-    var narrow = nr.left < 100;
+    var wm = wideMetrics();
+    var scale = wm.scale;
+    var narrow = !wm.wide && nr.left < 100;
     var vw = page.clientWidth || window.innerWidth;
     var vh = page.clientHeight || window.innerHeight;
+    var cardBEl = document.getElementById("egg2CardB");
     var sets = [[decoA, DECO_A], [decoB, DECO_B]];
     for (var s = 0; s < sets.length; s++) {
       var host = sets[s][0], list = sets[s][1];
       if (!host) continue;
+      var baseLeft = nr.left;
+      if (wm.wide && s === 1) {
+        if (st.scene === "a") {
+          /* 画面① 时先预测画面② 的落点：整组左移 + 宽屏 B 便签不再右移（约 -1.7） */
+          baseLeft = nr.left - wm.shift - 1.7 * scale;
+        } else if (cardBEl) {
+          baseLeft = cardBEl.getBoundingClientRect().left;
+        }
+      }
       for (var i = 0; i < list.length && i < host.children.length; i++) {
         var it = list[i], el = host.children[i];
         var rel = narrow ? it.narrow : it.wide;
-        var left = nr.left + rel[0];
-        var top = nr.top + rel[1];
-        left = Math.max(2, Math.min(vw - it.s - 2, left));
-        top = Math.max(2, Math.min(vh - it.s - 2, top));
+        var size = it.s * scale;
+        var left = baseLeft + rel[0] * scale;
+        var top = nr.top + rel[1] * scale;
+        left = Math.max(2, Math.min(vw - size - 2, left));
+        top = Math.max(2, Math.min(vh - size - 2, top));
+        el.style.width = size.toFixed(1) + "px";
+        el.style.height = size.toFixed(1) + "px";
         el.style.left = left.toFixed(1) + "px";
         el.style.top = top.toFixed(1) + "px";
       }
@@ -208,7 +255,7 @@
     st.busy = false;
     page.classList.remove("is-a", "is-b");
 
-    var snap = page.querySelectorAll(".egg2-card, .egg2-but, .egg2-photo");
+    var snap = page.querySelectorAll(".egg2-group, .egg2-card, .egg2-but, .egg2-photo");
     for (var i = 0; i < snap.length; i++) snap[i].style.transition = "none";
     void page.offsetWidth;          /* 先落基态，再切 A；否则会从 B 倒着过渡回来 */
     page.classList.add("is-a");
@@ -257,6 +304,8 @@
       st.busy = false;
       emit();
       armNext();
+      /* 只有宽屏会把整组左移；手机/竖屏不重排，保持 D-11/D-12 的原始表现 */
+      if (wideMetrics().wide) layoutDecos();
     }, SWITCH_MS);
   }
 

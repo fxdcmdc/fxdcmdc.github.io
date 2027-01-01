@@ -55,6 +55,7 @@
   --budge:156px;          /* 画面② 便签B 右移让开圆钮落点的量 */
   --pw:168px;             /* 拍立得取景窗宽 = POLA 的"内容宽"基准（取 4 的倍数，高=126 整除，
                              否则窗高算出 127.5 会被取整成 128，比例被判据读成 1.328） */
+  --wide-scale:1;         /* D-14：宽屏整组缩放；手机/竖屏保持 1 */
   /* 照片中心落在"侧槽中心 + 这个位移"上。公式 = 让照片右缘离屏右约 18px，
      同时左缘仍在便签B 文字右边 —— 两头都不碰，是解出来的不是试出来的。 */
   --photo-shift:calc(50vw - var(--pw) * .545 - 140px);
@@ -65,6 +66,10 @@
   position:relative;width:100%;max-width:760px;
   display:flex;align-items:center;justify-content:center;gap:0;
   overflow-wrap:break-word;
+}
+.egg2-group{
+  position:relative;display:flex;align-items:center;justify-content:center;gap:0;
+  flex:0 0 auto;
 }
 
 /* ---------- 左槽：两张便签叠着（横格纸） ---------- */
@@ -245,6 +250,7 @@
 @media (orientation:portrait){
   .egg2-page{--bite:0px;--sweep:0px;--budge:0px;--photo-shift:0px}
   .egg2-stage{flex-direction:column;gap:18px}
+  .egg2-group{flex-direction:column;gap:18px}
   .egg2-notes{margin-right:0}
   /* 竖屏没有横扫的空间：圆钮原地淡出，便签B 就在原位露出 */
   .egg2-page.is-b .egg2-but{transform:translateY(10px)}
@@ -256,6 +262,7 @@
 @media (orientation:landscape) and (max-width:820px){
   .egg2-page{--bite:0px;--sweep:0px;--budge:0px;--photo-shift:0px;--pw:126px}
   .egg2-stage{flex-direction:column;gap:10px}
+  .egg2-group{flex-direction:column;gap:10px}
   .egg2-notes{width:300px;height:150px;margin-right:0}
   .egg2-card{padding:10px 20px 10px 34px;gap:4px}
   .egg2-line{font-size:15px;line-height:26px}
@@ -267,9 +274,55 @@
   .egg2-exit{position:fixed;left:50%;bottom:calc(12px + var(--sab));transform:translateX(-50%)}
 }
 
+/* ---------- D-14 · 宽屏整组缩放与居中（手机/竖屏不命中） ----------
+   业主实测：2560 宽时便签在正中、拍立得被 --photo-shift 的 50vw 推到屏幕最右边，
+   中间空半屏。这里只在 ≥1000 宽的横屏把「便签 + 侧槽」当一个整体：
+     · --wide-scale：按横屏宽度在 1.55~2.0 之间分档；视觉上原来 454×212 的一组
+       放大到约 704~908 宽（含照片约 742~957 宽）；便签、拍立得、圆钮、字号一起等比放大；
+     · 宽屏覆盖 --budge:0（B 便签不再右移 156）、--photo-shift:33.05px（照片左缘
+       仍在便签右缘左侧约 33.7，和手机同款咬合）；这样 B 便签和照片的外接框
+       与手机一样只有 478.6 宽，整组只需再左移 10.2×scale 就居中，且 #egg2Notes
+       容器不会跑到屏外（1280/1366 的椭圆轮廓、装饰和照片都在屏内）。
+     · 画面② 时整组左移 10.2×scale，使「便签B + 照片」外接框中心回到视口中心；
+       画面① 不左移，仍居中。退出/关闭时 resetToA 会 snap 回 A。
+   手机 844×390 不命中本段，--wide-scale 保持 1。 */
+@media (orientation:landscape) and (min-width:1000px){
+  .egg2-page{ --wide-scale:1.55; --budge:0px; --photo-shift:33.05px; }
+}
+@media (orientation:landscape) and (min-width:1200px){
+  .egg2-page{ --wide-scale:1.8; }
+}
+@media (orientation:landscape) and (min-width:1300px){
+  .egg2-page{ --wide-scale:1.9; }
+}
+@media (orientation:landscape) and (min-width:1500px){
+  .egg2-page{ --wide-scale:2; }
+}
+@media (orientation:landscape) and (min-width:1000px){
+  .egg2-stage{
+    max-width:1000px;
+    height:calc(212px * var(--wide-scale));
+  }
+  .egg2-group{
+    transform:scale(var(--wide-scale));
+    transform-origin:center center;
+    transition:transform .62s cubic-bezier(.16,.84,.3,1);
+  }
+  .egg2-page.is-b .egg2-group{
+    transform:translateX(calc(-10.2px * var(--wide-scale))) scale(var(--wide-scale));
+  }
+  /* 出口胶囊跟着整组等比放大；顶边仍停在舞台底边下 17px（手机同款距离），
+     不随字号变大而顶到便签底边。 */
+  .egg2-exit{
+    bottom:calc(-17px - 35px * var(--wide-scale));
+    transform:translateX(-50%) scale(var(--wide-scale));
+    transform-origin:center bottom;
+  }
+}
+
 /* ---------- 减弱动效：全部到位，且必须写终态 ---------- */
 @media (prefers-reduced-motion:reduce){
-  .egg2-page,.egg2-card,.egg2-but,.egg2-photo,.egg2-dot,.egg2-exit{transition-duration:.01ms!important}
+  .egg2-page,.egg2-group,.egg2-card,.egg2-but,.egg2-photo,.egg2-dot,.egg2-exit{transition-duration:.01ms!important}
   .egg2-page.is-b .egg2-card--one{transform:none}
   .egg2-page.is-b .egg2-card--two{transform:rotate(.8deg)}
   .egg2-page.is-a .egg2-card--two{transform:rotate(1.2deg)}
