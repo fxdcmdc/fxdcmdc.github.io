@@ -491,7 +491,7 @@
     var gen = preloadGen;
     var p = (async function () {
       try {
-        await withTimeout(ensureModel(), 60000, "识别模型没载进来");
+        await withTimeout(ensureModel(), 300000, "识别模型没载进来");
         if (gen !== preloadGen) return false;          /* 被 stop() 取消 */
         await warmupModel();
         if (gen !== preloadGen) return false;
@@ -1062,7 +1062,13 @@
       queueState("正在载入识别模型…", "wait");
       var model;
       try {
-        model = await withTimeout(ensureModel(), 60000, "识别模型没载进来");
+        /* v25 修：这里原来是 60000（60 秒）。
+           线上实测：GitHub Pages 对国内只有 30~70KB/s，这套模型 gzip 后 7.66MB，
+           首次要下 75~250 秒 —— 60 秒必然超时，于是不管等多久都报「识别模型没载进来」。
+           本地 localhost 是瞬时的，所以这个坑在本地一万年也测不出来。
+           放宽到 5 分钟，期间进度条一直在走，用户看得见它在动。
+           下面 ensureModel 那处 preload 的超时同步改了。 */
+        model = await withTimeout(ensureModel(), 300000, "识别模型没载进来");
       } catch (e) {
         if (e && e.name === "ModelLoadError") throw e;
         throw makeError("ModelLoadError", "识别模型没载进来", e);
