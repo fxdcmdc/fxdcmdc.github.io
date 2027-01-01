@@ -48,22 +48,32 @@
   }
 
   /* ---------- 昵称 ↔ 文件名的编码 ----------
-     中文昵称直接塞进 key 会被 URL 编码成一长串 %E9%9D%99，又丑又容易踩
-     Storage 的字符限制。转 base64url（去掉 + / =）之后只剩字母数字和 - _，
-     任何桶都收得住。 */
+     v37 实测结论，写死在这儿免得再走一遍弯路：
+     ① Storage 的 key 只接受字母数字与 . - _ ，"~" 会被直接判 InvalidKey（400）；
+     ② base64url 自带的 "-" 和 "_" 又会跟分隔符撞车，昵称从中间被劈开，
+        解码失败后所有人退化成「匿名」，「谁拍的」等于没做。
+     所以昵称一律转成纯 0-9a-f 的 hex —— 只含 0-9a-f，跟分隔符 "_" 永不冲突，
+     也不会触发任何非法字符。12 个中文字最多 72 个字符，离 key 长度上限还很远。 */
   function enc(s) {
     try {
-      return btoa(unescape(encodeURIComponent(String(s || ""))))
-        .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      var t = unescape(encodeURIComponent(String(s || "")));
+      var h = "";
+      for (var i = 0; i < t.length; i++) {
+        var c = t.charCodeAt(i).toString(16);
+        h += c.length < 2 ? "0" + c : c;
+      }
+      return h;
     } catch (e) {
       return "";
     }
   }
   function dec(s) {
     try {
-      var t = String(s || "").replace(/-/g, "+").replace(/_/g, "/");
-      while (t.length % 4) t += "=";
-      return decodeURIComponent(escape(atob(t)));
+      var str = String(s || "");
+      if (!str || str.length % 2 || !/^[0-9a-f]+$/i.test(str)) return "";
+      var t = "";
+      for (var i = 0; i < str.length; i += 2) t += String.fromCharCode(parseInt(str.substr(i, 2), 16));
+      return decodeURIComponent(escape(t));
     } catch (e) {
       return "";
     }
@@ -83,15 +93,16 @@
     return "jpg";
   }
 
-  /* 文件名三段：毫秒时间戳_昵称(base64url)_随机4位.扩展名
-     例：1767225600123_6Z2Z5Z2leni_a9f3.jpg
+  /* 文件名三段：毫秒时间戳_昵称hex_随机4位.扩展名
+     例：1767225600123_6Zi_5LiZ_b4d9.png（旧格式，昵称那截会被截断，仅作兼容）
      时间戳排在前面，列表按名字倒序就是按时间倒序，不用额外排序。 */
   function makeName(who, blob) {
     return Date.now() + "_" + (enc(who) || "anon") + "_" + rand(4) + "." + extOf(blob);
   }
   function parseName(name) {
     var base = String(name || "").replace(/\.[a-z0-9]+$/i, "");
-    var p = base.split("_");
+    var sep = base.indexOf("~") >= 0 ? "~" : "_"; /* "~" 只是历史残留，新文件不会再有 */
+    var p = base.split(sep);
     if (p.length < 2) return { at: 0, who: "" };
     return { at: Number(p[0]) || 0, who: dec(p[1]) || "" };
   }

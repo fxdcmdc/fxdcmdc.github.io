@@ -470,6 +470,24 @@
 
     if (LID) LID.addEventListener("click", openGift);
 
+    /* v37：署名输入 —— 存进 window.SHOT_WHO，saveShot() 里的 shotWho() 读的就是它。
+       同时记 localStorage，同一台设备下次进来自动填回，不用重打。
+       不做这个的话云端每张都是「匿名」，业主「看到谁拍的」就等于没做。 */
+    var WHO_IN = $("egg3WhoIn");
+    if (WHO_IN) {
+      var whoSaved = "";
+      try { whoSaved = localStorage.getItem("ny27-who") || ""; } catch (e) {}
+      if (whoSaved) { WHO_IN.value = whoSaved; global.SHOT_WHO = whoSaved; }
+      WHO_IN.addEventListener("input", function () {
+        var v = String(WHO_IN.value || "").replace(/[\s\r\n]+/g, " ").trim().slice(0, 12);
+        global.SHOT_WHO = v;
+        try {
+          if (v) localStorage.setItem("ny27-who", v);
+          else localStorage.removeItem("ny27-who");
+        } catch (e) {}
+      });
+    }
+
     /* 整块礼物区点一下也算开盒（盒盖小、手指粗，别让人戳三次才中） */
     if (GIFT) {
       GIFT.addEventListener("click", function (e) {

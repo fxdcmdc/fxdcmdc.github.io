@@ -16,7 +16,7 @@
 <!-- 彩蛋第二页（v21）：哭 3 次 / 但 笑一整年。全是千问的定金长相，不掺和 egg.css -->
 <link rel="stylesheet" href="./css/egg2.css?v=28">
 <!-- 彩蛋第三页（v24）：比心拍立得 + 礼物盒。归千问；没有它这一页就是裸的，注意别删 -->
-<link rel="stylesheet" href="./css/egg3.css?v=28">
+<link rel="stylesheet" href="./css/egg3.css?v=37">
 <!-- 彩蛋第四页（v29）：年度总结。新文件，归 WorkBuddy；没有它这一页是裸的 -->
 <link rel="stylesheet" href="./css/sum.css?v=29">
 <!-- 横屏提示层（v14）：新文件，样式独立，不掺和其他 5 个 css -->
@@ -28,7 +28,7 @@
 <!-- 比心照片预览层（v31）：长相归 WorkBuddy -->
 <link rel="stylesheet" href="./css/preview.css?v=32">
 <!-- 管理员照片墙（v31）：长相归 WorkBuddy -->
-<link rel="stylesheet" href="./css/admin.css?v=36">
+<link rel="stylesheet" href="./css/admin.css?v=37">
 <!-- 进站开场进度条（v34）：豆包新文件，只有 #bootMask 一个块 -->
 <link rel="stylesheet" href="./css/boot.css?v=34">
 </head>
@@ -454,6 +454,14 @@
     <aside class="egg3-tip" id="egg3Tip">
       <p class="egg3-tip__line">可以给我个比心吗？</p>
       <p class="egg3-tip__sub" id="egg3TipSub">手抬到画面里，比一下就成</p>
+      <!-- v37：业主原话「能查看到他们谁拍了照片、拍得怎么样」。
+           不填就只有「匿名」，业主认不出是谁拍的，所以必须留个入口。
+           值同步进 window.SHOT_WHO 并记在 localStorage，下次不用重填。 -->
+      <label class="egg3-who" for="egg3WhoIn">
+        <span class="egg3-who__k">署个名</span>
+        <input class="egg3-who__in" id="egg3WhoIn" type="text" maxlength="12"
+               placeholder="可不填" autocomplete="off" enterkeyhint="done">
+      </label>
     </aside>
 
     <!-- 礼物盒：比心存下来之后才出来。
@@ -630,19 +638,19 @@
 <!-- 彩蛋第二页（v21）：哭 3 次 / 但 笑一整年。必须在 egg.js 之后（egg.js 负责把页面推进来） -->
 <script src="./js/egg2.js?v=28"></script>
 <!-- 彩蛋第三页（v24）：比心 iframe 的懒加载 + 礼物盒编排。归豆包。 -->
-<script src="./js/egg3.js?v=36"></script>
+<script src="./js/egg3.js?v=37"></script>
 <!-- 彩蛋第四页（v29）：年度总结。归 DeepSeek；依赖 index.html 里的 #sumPage 骨架。 -->
 <script src="./js/sum.js?v=29"></script>
 <!-- 比心照片存储（v31）：IndexedDB 封装，归 DeepSeek。管理员模式靠它读照片。 -->
-<script src="./js/photo_store.js?v=36"></script>
+<script src="./js/photo_store.js?v=37"></script>
 <!-- 照片上云（v36）：Supabase Storage 上传 + 补传队列，归豆包。
      必须在 photo_store.js 之后（补传时要从 IndexedDB 里现读 Blob），
      也必须在 egg3.js 之前（egg3 拍照时直接调 PHOTO_CLOUD）。 -->
-<script src="./js/photo_cloud.js?v=36"></script>
+<script src="./js/photo_cloud.js?v=37"></script>
 <!-- 管理员照片墙渲染（v31）：归 DeepSeek，只出 .admin-cell，不管存储 -->
 <script src="./js/admin_ui.js?v=31"></script>
 <!-- 管理页接线（v31）：口令落地、开合、下载、删除。归豆包。 -->
-<script src="./js/admin.js?v=36"></script>
+<script src="./js/admin.js?v=37"></script>
 <!-- 照片大图预览层（v31）：父页承接 iframe 交上来的照片，归豆包 -->
 <script src="./js/picview.js?v=32"></script>
 <!-- 音频中枢（v30）：音效 + BGM + 静音开关。归豆包。

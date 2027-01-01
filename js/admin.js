@@ -41,7 +41,8 @@
       li.setAttribute("data-id", it.id);
       var img = document.createElement("img");
       img.className = "admin-cell__img";
-      img.loading = "lazy";
+      img.loading = "eager";
+      img.decoding = "async";
       img.alt = "比心照片 " + (i + 1);
       img.src = it.url;
       var no = document.createElement("span");
@@ -79,7 +80,9 @@
       li.setAttribute("data-name", it.name);
       var img = document.createElement("img");
       img.className = "admin-cell__img";
-      img.loading = "lazy";
+      /* v37：云端图必须立刻抓，lazy 在这个全屏层里会一直不触发，卡片就一片黑 */
+      img.loading = "eager";
+      img.decoding = "async";
       img.alt = "比心照片 " + (i + 1);
       img.src = it.url;
       var no = document.createElement("span");
