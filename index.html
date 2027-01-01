@@ -17,10 +17,18 @@
 <link rel="stylesheet" href="./css/egg2.css?v=28">
 <!-- 彩蛋第三页（v24）：比心拍立得 + 礼物盒。归千问；没有它这一页就是裸的，注意别删 -->
 <link rel="stylesheet" href="./css/egg3.css?v=28">
+<!-- 彩蛋第四页（v29）：年度总结。新文件，归 WorkBuddy；没有它这一页是裸的 -->
+<link rel="stylesheet" href="./css/sum.css?v=29">
 <!-- 横屏提示层（v14）：新文件，样式独立，不掺和其他 5 个 css -->
 <link rel="stylesheet" href="./css/rotate.css?v=28">
 <!-- 横屏重排（v14）：必须最后加载，只在手机横过来时生效 -->
 <link rel="stylesheet" href="./css/landscape.css?v=28">
+<!-- 声音开关（v30）：只有 #sfxToggle 一个按钮，豆包名下，跟音效一起加的 -->
+<link rel="stylesheet" href="./css/audio.css?v=30">
+<!-- 比心照片预览层（v31）：长相归 WorkBuddy -->
+<link rel="stylesheet" href="./css/preview.css?v=32">
+<!-- 管理员照片墙（v31）：长相归 WorkBuddy -->
+<link rel="stylesheet" href="./css/admin.css?v=32">
 </head>
 <body>
 
@@ -441,16 +449,61 @@
              这一段约 380 字，比原来的占位长得多，纸条要能装下——字号/行距/是否滚动由
              css\egg3.css 负责（WorkBuddy 名下，见 交接_5_WorkBuddy.txt【H·三轮】）。
              标点、错别字一律按业主原文，不许"顺手修正"。 -->
-        <p class="egg3-card__text" id="giftCardText">元旦快乐鸭，祝文静，我也不会说什么漂亮话，那我就随便说点什么吧。说实话，这一年真的是让人几多欢喜几多愁啊，我已经目睹了你掉过几次小珍珠，虽然你每次都坚强的说没有。但你泛红的眼角，泛着泪花的目光总是遮掩不住任何东西。转头间，泪水被决堤了，我们都清楚，很多矛盾是难以避免的。但我仍会劝你在接下来的2027年里少掉点小珍珠，小珍珠可值钱了，掉出来可就不值钱了，是的，这句话我已经说过一遍了，你的努力不需要任何人来认可，你的优秀不需要任何人来定义。即使在无人注意的角落也要闪耀发光，是金子总会发光，就算是煤炭，它也蕴含着巨大的的能量和无可替代的价值。祝你在2027年找到独属于自己的生活节奏，精彩活力，活的闪耀；即使生活不如意，也能保持住你的那份乐观、开朗和甜甜的笑容。</p>
+        <p class="egg3-card__text" id="giftCardText">元旦快乐鸭，祝静静尼，我也不会说什么漂亮话，那我就随便说点什么吧。说实话，这一年真的是让人几多欢喜几多愁啊，我已经目睹了你掉过几次小珍珠，虽然你每次都坚强的说没有。但你泛红的眼角，泛着泪花的目光总是遮掩不住任何东西。转头间，泪水被决堤了，我们都清楚，很多矛盾是难以避免的。但我仍会劝你在接下来的2027年里少掉点小珍珠，小珍珠可值钱了，掉出来可就不值钱了，是的，这句话我已经说过一遍了，你的努力不需要任何人来认可，你的优秀不需要任何人来定义。即使在无人注意的角落也要闪耀发光，是金子总会发光，就算是煤炭，它也蕴含着巨大的的能量和无可替代的价值。祝你在2027年找到独属于自己的生活节奏，精彩活力，活的闪耀；即使生活不如意，也能保持住你的那份乐观、开朗和甜甜的笑容。</p>
         <p class="egg3-card__sign" id="giftCardSign">钟鑫成 · 2027.1.1</p>
       </article>
-      <!-- 音频：业主给的文件还没到，先挂 zwj.m4a（3.05s / 48kHz / 75,764B）占位。
+      <!-- 音频：业主原录音经 loudnorm 提亮到 I=-16 / TP=-2 后另存为 assets\gift_v30.m4a
+           （48kHz / mean -18.4dB / max -3.3dB，比原件响 14.6dB）。
+           原件与 wav 中间产物一起放在 tools\_audio_src\，**不进发布仓库**。
            preload="none" 是故意的：不点礼物盒就一个字节都不下。 -->
-      <audio id="giftAudio" preload="none" src="./assets/gift.m4a"></audio>
+      <audio id="giftAudio" preload="none" src="./assets/gift_v30.m4a"></audio>
     </div>
+
+    <!-- 下一页入口：纸升起来之后才出现（js\egg3.js 加 .is-show）。
+         点了进彩蛋第四页「年度总结」。SUM 没加载好就别动，别让按钮点了没反应还报错。 -->
+    <button class="egg3-next" id="sumGo" type="button" aria-hidden="true">下一页 · 年度总结</button>
 
     <button class="egg3-exit" id="egg3Exit" type="button">回去</button>
   </div>
+</section>
+
+<!-- ===== 彩蛋第四页：年度总结（v29）=====
+     归口：index.html 结构与接线 = 豆包；css\sum.css = WorkBuddy【H·四轮】；
+           js\sum.js（8 条数据 + 雷达 SVG）= DeepSeek【D-17】。
+     版面：≥1200px 左雷达右列表；横屏手机上下叠、列表横向 swipe；竖屏单列可纵滚。
+     雷达是 8 轴八边形，数值全部 >100（最高 158），**故意冲出外框**——业主的核心要求。
+     .sum-radar / svg 都不能 overflow:hidden，否则"溢出来"这个效果会被裁掉。 -->
+<section class="sum-page" id="sumPage" aria-hidden="true">
+  <div class="sum-bg" aria-hidden="true"></div>
+
+  <header class="sum-head">
+    <p class="sum-kicker">二〇二六 · 年度总结</p>
+    <h2 class="sum-title">给静静尼的年度报告</h2>
+    <p class="sum-sub">八个称号，一个都不许少</p>
+  </header>
+
+  <div class="sum-body">
+    <!-- 雷达图挂载点：里面的 SVG 由 js\sum.js 生成，别在这里手写图形 -->
+    <div class="sum-radar" id="sumRadar"></div>
+
+    <!-- 8 条称号：<li> 由 js\sum.js 按下面的结构填，css 按这个类名写 -->
+    <!--
+      <li class="sum-item" data-k="hw">
+        <span class="sum-item__no">01</span>
+        <div class="sum-item__main">
+          <h3 class="sum-item__name">作业界的永动机</h3>
+          <p class="sum-item__why">她把作业当 KPI，永远在补，永远补得完。</p>
+        </div>
+        <span class="sum-item__val">138</span>
+      </li>
+    -->
+    <ol class="sum-list" id="sumList"></ol>
+  </div>
+
+  <footer class="sum-foot">
+    <p class="sum-final" id="sumFinal"></p>
+    <button class="sum-exit" id="sumExit" type="button">回去</button>
+  </footer>
 </section>
 
 <!-- ===== 横屏提示层（v14）=====
@@ -482,6 +535,59 @@
 </div>
 
 
+<!-- ===== 比心照片大图预览层（v31）=====
+     业主的原话：拍完先把照片放大到中间给他看，让他选「再拍一张」还是「保存这张」，
+     等他叉掉了，礼物盒才冒出来。
+     所以这一层在**父页**，不在 iframe 里 —— iframe 只负责拍，拍完把图交上来。
+     长相归 WorkBuddy（css\preview.css），这里只给结构。 -->
+<div class="pic-view" id="picView" aria-hidden="true" role="dialog" aria-modal="true" aria-label="看看这张照片">
+  <div class="pic-view__mask" id="picMask"></div>
+  <figure class="pic-view__frame">
+    <img class="pic-view__img" id="picViewImg" alt="比心照片">
+  </figure>
+  <div class="pic-view__acts">
+    <button class="pic-view__btn" id="picAgain" type="button">再来一张</button>
+    <button class="pic-view__btn pic-view__btn--main" id="picSave" type="button">保存这张</button>
+  </div>
+  <button class="pic-view__close" id="picClose" type="button" aria-label="关闭">×</button>
+</div>
+
+<!-- ===== 管理员模式（v31）=====
+     口令「262626 QW」从左上齿轮进（js\core.js 判），落地页就是这一块。
+     只读本机 IndexedDB 里的比心照片，不上服务器 —— 换句话说，这里只看得到
+     在这台设备这个浏览器里拍过的张，别人拍的看不到。要看全员的得上后端（Supabase，未接）。
+     网格里的 .admin-cell 由 DeepSeek 的 js\admin_ui.js 生成；长相归 WorkBuddy（css\admin.css）。 -->
+<div class="admin" id="adminPage" aria-hidden="true" role="dialog" aria-modal="true" aria-label="比心照片管理">
+  <div class="admin-bg" aria-hidden="true"></div>
+  <header class="admin-head">
+    <p class="admin-kicker">PRIVATE · 仅本机可见</p>
+    <h2 class="admin-title">比心照片管理</h2>
+    <p class="admin-sub">这台设备上一共 <b id="admCount">0</b> 张</p>
+  </header>
+  <ul class="admin-grid" id="admGrid"></ul>
+  <p class="admin-empty" id="admEmpty">还没有照片。先去彩蛋第三页比个心拍一张。</p>
+  <footer class="admin-foot">
+    <button class="admin-btn admin-btn--danger" id="admClear" type="button">清空全部</button>
+    <button class="admin-btn" id="admExit" type="button">退出管理</button>
+  </footer>
+</div>
+
+<!-- 声音开关（v30）：从首屏一直到总结页都跟着，静音状态记在 localStorage。
+     放左下角是因为左上被齿轮占着、右下是「回去」、底部中间是「上滑」提示。 -->
+<button class="sfx-toggle" id="sfxToggle" type="button" aria-label="关闭声音" aria-pressed="false">
+  <svg class="sfx-toggle__on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z"/>
+    <path d="M15.6 9.2a4 4 0 0 1 0 5.6"/>
+    <path d="M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/>
+  </svg>
+  <svg class="sfx-toggle__off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z"/>
+    <path d="M16 9.5l4.4 5M20.4 9.5L16 14.5"/>
+  </svg>
+</button>
+
 <script src="./js/core.js?v=28"></script>
 <script src="./js/fireworks.js?v=28"></script>
 <script src="./js/wand.js?v=28"></script>
@@ -493,6 +599,20 @@
 <!-- 彩蛋第二页（v21）：哭 3 次 / 但 笑一整年。必须在 egg.js 之后（egg.js 负责把页面推进来） -->
 <script src="./js/egg2.js?v=28"></script>
 <!-- 彩蛋第三页（v24）：比心 iframe 的懒加载 + 礼物盒编排。归豆包。 -->
-<script src="./js/egg3.js?v=28"></script>
+<script src="./js/egg3.js?v=32"></script>
+<!-- 彩蛋第四页（v29）：年度总结。归 DeepSeek；依赖 index.html 里的 #sumPage 骨架。 -->
+<script src="./js/sum.js?v=29"></script>
+<!-- 比心照片存储（v31）：IndexedDB 封装，归 DeepSeek。管理员模式靠它读照片。 -->
+<script src="./js/photo_store.js?v=31"></script>
+<!-- 管理员照片墙渲染（v31）：归 DeepSeek，只出 .admin-cell，不管存储 -->
+<script src="./js/admin_ui.js?v=31"></script>
+<!-- 管理页接线（v31）：口令落地、开合、下载、删除。归豆包。 -->
+<script src="./js/admin.js?v=31"></script>
+<!-- 照片大图预览层（v31）：父页承接 iframe 交上来的照片，归豆包 -->
+<script src="./js/picview.js?v=32"></script>
+<!-- 音频中枢（v30）：音效 + BGM + 静音开关。归豆包。
+     放最后是有意的：它全靠事件委托观察别人已经加好的状态类，
+     必须等上面几个 js 都定义完再挂，否则观察不到 #egg3Page.on 这种变化。 -->
+<script src="./js/audio.js?v=30"></script>
 </body>
 </html>

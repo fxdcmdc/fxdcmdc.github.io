@@ -277,6 +277,11 @@
     void el.flash.offsetWidth;               /* 强制重排，让快门闪能重播 */
     el.flash.classList.add("is-fire");
 
+    /* 快门声：audio.js 合成的那声「咔嚓」，跟白光同时出来。
+       只在这里播快门；成片后的「叮」由父页（彩蛋第三页）收到 heart:saved 时统一播，
+       两边各播一个，别在同一层重复，否则同一个音会叠两遍。 */
+    if (window.AUDIO && window.AUDIO.play) window.AUDIO.play("shutter", { gain: 0.95 });
+
     var canvas;
     try {
       canvas = window.HEART_PIC.build();
@@ -309,22 +314,31 @@
           : "点「下载这张」，或者右键另存为";
       }
 
-      el.result.classList.add("is-show");
+      /* v31：嵌入模式（彩蛋第三页的 iframe）里**不在这里摆相纸**。
+         业主本轮要求：拍完先把照片放大到屏幕中间，让他在父页上选
+         「再来一张」还是「保存这张」，等他关掉预览，礼物盒才冒出来。
+         所以这张图交给父页去放大，iframe 只负责拍、只负责把图递上去。
+         单独打开 heart.html（非嵌入）时还是老样子，自己把相纸摆出来。 */
+      if (!EMBED) el.result.classList.add("is-show");
 
       /* v28：先落一个同源可见的标记，再发消息。
          父页（彩蛋第三页）除了听 postMessage，还会轮询这个时间戳——
          有些浏览器（尤其 iOS 上的嵌入场景）会把 iframe 发出去的消息吞掉，
          只靠 postMessage 的话表现就是「照片存好了、礼物盒永远不出现」。
-         标记必须在 notify 之前写，这样即便 postMessage 这一步炸了也能兜住。 */
+         标记必须在 notify 之前写，这样即便 postMessage 这一步炸了也能兜住。
+         v31 起这个标记只代表"拍到了"，不再等于"可以弹礼物盒"：
+         父页收到之后要先放大预览，用户关掉预览才轮到礼物盒。 */
       window.__HEART_SAVED = Date.now();
 
-      /* v24：存下来了，告诉父页 —— 彩蛋第三页收到这条才弹礼物盒。
-         判据放在这里（相纸真的加了 is-show、下载链接也备好之后），
-         不是点按钮那一刻，避免"相纸还没看见礼物盒先蹦出来"。 */
+      /* v24：存下来了，告诉父页。
+         v31：把图本身（Blob）一起递上去。父页拿这份 Blob 自己造一个 URL，
+         往后就算 iframe 里点「再来一张」把它自己那个 blob 撤了，父页那张也不会变黑。 */
       notify("heart:saved", {
         at: window.__HEART_SAVED,
         name: el.btnDownload.download || "比心.png",
-        tip: el.resultTip ? el.resultTip.textContent : ""
+        tip: el.resultTip ? el.resultTip.textContent : "",
+        blob: blob,
+        url: url
       });
     }, "image/png");
   }

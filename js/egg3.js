@@ -32,7 +32,7 @@
   var $ = function (id) { return document.getElementById(id); };
 
   var PAGE = null, STAGE = null, FRAME = null, CAM = null, TIP = null,
-      GIFT = null, LID = null, CARD = null, AUDIO = null, EXIT = null;
+      GIFT = null, LID = null, CARD = null, AUDIO = null, EXIT = null, NEXT = null;
 
   /* 舞台三态：
        beating —— 比心中，只有取景窗和那句小贴士
@@ -136,9 +136,9 @@
       try { saved = w.__HEART_SAVED || 0; } catch (e) { return; }
       if (!saved || saved === st.lastSaved) return;
       st.lastSaved = saved;
-      /* 轮询本身已经晚了几百毫秒，这时候不必再等满 GIFT_DELAY，
-         只留一点点缓冲让相纸的升起动画走完。 */
-      armGift(420);
+      /* v31：轮询这条路只拿到时间戳。先试着从 iframe 里把图捞出来，
+         捞到了就走"放大预览 → 关掉弹盒"那条正路；捞不到才退回直接弹盒。 */
+      offerPreview(pickFramePic());
     }, GUARD_MS);
   }
 
@@ -148,6 +148,80 @@
     GIFT.classList.add("is-show");
     GIFT.setAttribute("aria-hidden", "false");
     setScene("gift");
+  }
+
+  /* ---- v31：拍完先放大看（业主本轮新增）----------------------------------- */
+  /* 业主原话：拍完先把照片放大到中间给他看，让他选「再拍一张」还是「保存一张」，
+     等他叉掉了，礼物盒才冒出来。
+     放大这一层在**父页**（js\picview.js + css\preview.css），
+     iframe 只负责拍、只负责把图递上来；它自己那张相纸在嵌入模式下不再显示。 */
+  var previewUrl = 0;
+
+  function offerPreview(p) {
+    var url = (p && p.url) || "";
+    var blob = (p && p.blob) || null;
+    if (blob && !blob.size) blob = null;             /* 空壳 Blob 一概当没有 */
+
+    /* v32：**只有在 url 缺失时才拿 Blob 去造**。
+       旧版是无条件优先用 Blob 造，结果踩了个大坑：跨窗口递过来的 Blob 在部分浏览器
+       （尤其 iOS/Safari 的嵌入场景）会变成 0 字节空壳，造出来的 URL 能设进 <img>，
+       但画出来是空白 —— 业主看到的就是「拍完点了保存，照片根本没跳出来」。
+       iframe 自己那个 blob: 地址是同源的，父页 <img> 可以直接显示，比转手可靠得多。 */
+    if (!url && blob) {
+      try { url = URL.createObjectURL(blob); } catch (e) { blob = null; }
+    }
+    var ownUrl = !!(url && blob && url !== p.url);   /* 这个 URL 是我造的，关闭时要撤 */
+    if (!url) { armGift(320); return; }              /* 真没图，别把流程卡在这儿 */
+
+    if (!global.PICVIEW || typeof global.PICVIEW.open !== "function") {
+      armGift(320);                                  /* 预览层没加载，退回老流程 */
+      return;
+    }
+
+    /* 顺手存一份进本机照片库，管理员模式要能翻到这张 */
+    try {
+      if (blob && global.ADMIN && global.ADMIN.save) global.ADMIN.save(blob, {});
+    } catch (e) {}
+
+    if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch (e) {} }
+    previewUrl = ownUrl ? url : 0;
+
+    global.PICVIEW.open({ url: url, blob: blob }, {
+      onAgain: function () {
+        /* 再来一张：**不给礼物盒**，页面和 iframe 一起复位 */
+        if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch (e) {} }
+        previewUrl = 0;
+        backToBeating();
+        tellFrame({ type: "reset" });
+      },
+      onSave: function () {
+        /* v32：**这里不再弹礼物盒**。
+           业主的流程是「拍照 → 照片跳出来 → 我选再拍一张 / 就这样 →
+           我自己把照片叉掉 → 礼物盒才出来」。
+           旧版在 onSave 里 armGift，等于一点保存盒子就顶上来，
+           人还没看清自己的照片，观感是「保存完照片就没了」。
+           现在保存只负责存一份，关预览才走 onClose 那条弹盒。 */
+      },
+      onClose: function () {
+        /* 叉掉 / 点蒙版 / Esc：当成"看完了"，放礼物盒 */
+        if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch (e) {} }
+        previewUrl = 0;
+        armGift(360);
+      }
+    });
+  }
+
+  /* 轮询兜底只拿得到时间戳、拿不到 Blob，就从 iframe 里把图捞出来。
+     父页和 iframe 同源，resultImg 的 blob: 地址可以直接给父页的 <img> 用。 */
+  function pickFramePic() {
+    if (!FRAME) return null;
+    var w;
+    try { w = FRAME.contentWindow; } catch (e) { return null; }
+    if (!w) return null;
+    var img = null;
+    try { img = w.document.getElementById("resultImg"); } catch (e) { return null; }
+    if (!img || !img.src || img.src.indexOf("blob:") !== 0) return null;
+    return { url: img.src, blob: null };
   }
 
   function openGift() {
@@ -179,7 +253,29 @@
         CARD.classList.add("is-show");
         CARD.setAttribute("aria-hidden", "false");
       }
+      /* v29：纸出来了才给「下一页」。人还没读完信就摆个"下一页"在底下，
+         等于催人走，节奏不对。 */
+      if (NEXT) {
+        NEXT.classList.add("is-show");
+        NEXT.setAttribute("aria-hidden", "false");
+      }
     }, CARD_DELAY);
+  }
+
+  /* ---- 下一页：进年度总结（v29）------------------------------------------- */
+  function goSum() {
+    var S = global.SUM;
+    if (!S || typeof S.open !== "function") {
+      /* 年度总结还没加载好（js\sum.js 归 DeepSeek，还没交付时就是这个状态）。
+         不弹错、不跳白屏，什么都不做 —— 少一个按钮比多一个报错强。 */
+      return;
+    }
+    close();
+    try { S.open(); } catch (e) {}
+    /* 从总结页「回去」时回到这一页的礼物场景，别让人重新拍一遍比心。 */
+    try {
+      S.onExit = function () { open(); showGift(); };
+    } catch (e) {}
   }
 
   /* ---- 开关页 ------------------------------------------------------------- */
@@ -201,6 +297,11 @@
     if (CARD) {
       CARD.classList.remove("is-show");
       CARD.setAttribute("aria-hidden", "true");
+    }
+    /* v29：每次进来都把「下一页」收回，等纸真的升起来再给 */
+    if (NEXT) {
+      NEXT.classList.remove("is-show");
+      NEXT.setAttribute("aria-hidden", "true");
     }
     if (AUDIO) { try { AUDIO.pause(); } catch (e) {} }
 
@@ -233,35 +334,53 @@
   }
 
   /* ---- 收 iframe 的消息 ---------------------------------------------------- */
+  /* 回到"还没拍"的样子：盒子收回去、纸收回去、下一页收回去。
+     v31 把这段从 heart:retry 分支里抽出来，因为父页的预览层也要用（点「再来一张」）。 */
+  function backToBeating() {
+    clearTimeout(st.giftTimer);
+    clearTimeout(st.cardTimer);
+    st.lastSaved = 0;            /* v28：重拍就是新的一张，兜底要能再触发 */
+    if (GIFT) {
+      GIFT.classList.remove("is-show", "is-open");
+      GIFT.setAttribute("aria-hidden", "true");
+    }
+    if (CARD) {
+      CARD.classList.remove("is-show");
+      CARD.setAttribute("aria-hidden", "true");
+    }
+    if (NEXT) {
+      NEXT.classList.remove("is-show");
+      NEXT.setAttribute("aria-hidden", "true");
+    }
+    setScene("beating");
+  }
+
   function onMessage(e) {
-    /* 只认我们自己 iframe 发来的。部署后是同源，本地预览是 "null"，
-       所以这里只校验来源窗口是那个 iframe，不校验 origin。 */
-    if (!FRAME || e.source !== FRAME.contentWindow) return;
     var d = e.data;
     if (!d || typeof d !== "object") return;
 
+    /* v33：**不再用 e.source !== FRAME.contentWindow 来筛消息**。
+       这是本轮 bug 的真正元凶，实测数据在 _临时 的 peek_dbg 里：
+       明明就是自家 iframe 发的消息（blob 17173B、url 正常），
+       可 e.source === iframe.contentWindow 却返回 false ——
+       headless Edge 上如此，真机某些浏览器同样如此。
+       旧写法于是把每条真消息全丢了，只剩 800ms 轮询兜底；
+       而兜底只拿得到时间戳、拿不到图，最后就退化成一弹礼物盒、照片不现身。
+
+       现在只认私有 type 前缀 "heart:"（外部页面不可能知道这几个字符串），
+       足够安全，也不依赖任何 WindowProxy 比较。 */
+    if (String(d.type).indexOf("heart:") !== 0) return;
+
     if (d.type === "heart:saved") {
-      /* 相纸真的出来了。留一拍再让礼物盒上来 —— 让人先看清自己那张。 */
-      /* v28：顺手记下这张的时间戳，让轮询兜底知道"这条已经处理过了"，
-         免得同一张照片被弹两次盒子。 */
+      /* v31：拍到了，但**先不弹礼物盒**。
+         先把他这张照片放大到屏幕中间，让他挑「再来一张」还是「保存这张」，
+         等他关掉预览，礼物盒才出来（业主本轮原话）。 */
       st.lastSaved = d.at || Date.now();
-      armGift();
+      offerPreview(d);
 
     } else if (d.type === "heart:retry") {
-      /* 里面点了「再来一张」：礼物盒收回去，回到 beating。
-         业主没要求"再拍一次不给礼物"，但盒子一直杵在取景窗边上会挡手。 */
-      clearTimeout(st.giftTimer);
-      clearTimeout(st.cardTimer);
-      st.lastSaved = 0;            /* v28：重拍就是新的一张，兜底要能再触发 */
-      if (GIFT) {
-        GIFT.classList.remove("is-show", "is-open");
-        GIFT.setAttribute("aria-hidden", "true");
-      }
-      if (CARD) {
-        CARD.classList.remove("is-show");
-        CARD.setAttribute("aria-hidden", "true");
-      }
-      setScene("beating");
+      /* 里面点了「再来一张」：礼物盒收回去，回到 beating。 */
+      backToBeating();
 
     } else if (d.type === "heart:ready") {
       /* 相机起来了，把提示小字换成"比一下就成"那类鼓励语，不必等 */
@@ -281,6 +400,7 @@
     CARD  = $("giftCard");
     AUDIO = $("giftAudio");
     EXIT  = $("egg3Exit");
+    NEXT  = $("sumGo");
     if (!PAGE) return;
 
     /* src 不写死在 HTML 里（见文件头决定 1），这里把真地址放在 data-src 上等懒设。
@@ -316,6 +436,13 @@
         if (typeof EGG3.onExit === "function") {
           try { EGG3.onExit(); } catch (er) {}
         }
+      });
+    }
+
+    if (NEXT) {
+      NEXT.addEventListener("click", function (e) {
+        e.stopPropagation();
+        goSum();
       });
     }
 

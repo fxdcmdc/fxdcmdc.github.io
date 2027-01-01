@@ -440,7 +440,17 @@ function toast(msg, ms = 2600){
    顺序：先本地比 → 不对再看有没有接 Supabase（库里配了真口令就由服务器判）。
    命中就 closePanel() + openEgg()（开场四段在 js\egg.js 里）。
    ─────────────────────────────────────────── */
+/* 口令（v31，2027-01-01 夜）：
+   业主把左上角后门加了一条管理员路，口令「262626 QW」。
+   输这串 → 进**管理员模式**（查看 / 下载比心照片，js\admin.js）；
+   原来那串「专属静静尼的小彩蛋」**保留**，仍然放彩蛋开场。两条路互不影响。
+   比对时统一去掉所有空白再转小写，所以 262626QW / 262626 QW / 262626qw 都算对。 */
 const EGG_PASS = "专属静静尼的小彩蛋";
+const ADMIN_PASS = "262626qw";
+
+function normPwd(s){
+  return String(s || "").replace(/\s+/g, "").toLowerCase();
+}
 
 function setPwdNote(msg, kind){
   const note = $("panelNote");
@@ -457,7 +467,20 @@ $("loginForm").addEventListener("submit", async (ev) => {
 
   if (!pwd){ setPwdNote("口令是空的。", "bad"); return; }
 
-  if (pwd === EGG_PASS){
+  /* v31：管理员口令优先判。它比彩蛋短路——输错了也不影响下面彩蛋那条 */
+  const key = normPwd(pwd);
+  if (key === ADMIN_PASS){
+    setPwdNote("管理员口令，进去看看。", "ok");
+    btn.disabled = true;
+    try { $("pwd").blur(); } catch (e) {}
+    closePanel();
+    if (window.ADMIN && window.ADMIN.open) window.ADMIN.open();
+    else toast("管理页没加载上（js\\admin.js）");
+    setTimeout(() => { btn.disabled = false; $("pwd").value = ""; }, 1200);
+    return;
+  }
+
+  if (key === normPwd(EGG_PASS)){
     setPwdNote("口令对了，开始放。", "ok");
     btn.disabled = true;
     try { $("pwd").blur(); } catch (e) {}

@@ -213,6 +213,9 @@
    沿用彩蛋第二页的横格纸语言（米白 + 淡横线 + 左侧淡红页边线），
    让人一看就觉得"还是同一个人写的"。 */
 .egg3-card{
+  /* 【H·四轮】一封信要有笔感：系统衬线栈，不引 Web 字体（国外 CDN 手机会被墙） */
+  --card-serif:"Songti SC","STSong","Source Han Serif SC","Noto Serif CJK SC","SimSun","宋体",serif;
+  font-family:var(--card-serif);
   position:absolute;left:50%;bottom:110px;
   width:286px;margin-left:-143px;
   transform:translateY(84px) scale(.94);
@@ -222,8 +225,8 @@
   background-color:#f3ece0;
   background-image:
     repeating-linear-gradient(to bottom,
-      rgba(74,66,56,.085) 0 1px, transparent 1px 30px);
-  background-position:0 22px;
+      rgba(74,66,56,.085) 0 1px, transparent 1px 27.3px);
+  background-position:0 44.3px;              /* 18px padding + 27.3px 行距 - 1px */
   box-shadow:0 18px 40px rgba(0,0,0,.5), inset 0 0 0 1px rgba(120,100,70,.12);
   transition:transform .46s cubic-bezier(.22,.7,.3,1), opacity .34s ease;
 }
@@ -237,15 +240,18 @@
   transform:translateY(0) scale(1);
 }
 .egg3-card__text{
-  margin:0;
-  font-size:14px;line-height:30px;                   /* 30px 与横线间距对齐，字才坐在线上 */
-  color:#4a4238;letter-spacing:.02em;
+  margin:0 0 .6em;                                   /* 段落之间留 0.6em */
+  font-family:var(--card-serif);
+  font-size:14px;line-height:27.3px;                 /* 14×1.95，与横线间距对齐 */
+  color:#4a4238;letter-spacing:.06em;
   white-space:pre-wrap;
 }
 .egg3-card__sign{
-  margin:6px 0 0;
-  font-size:11px;letter-spacing:.12em;
-  color:rgba(74,66,56,.52);
+  margin:12px 0 0;
+  font-family:var(--card-serif);
+  font-style:italic;                                 /* 信末落款，别跟正文一个重量 */
+  font-size:11px;letter-spacing:.16em;
+  color:rgba(74,66,56,.48);
   text-align:right;
 }
 
@@ -261,6 +267,29 @@
   transition:color .2s, border-color .2s, background .2s;
 }
 .egg3-exit:hover{color:rgba(244,230,200,.92);border-color:rgba(240,192,96,.34);background:rgba(240,192,96,.10)}
+
+/* 【v29】「下一页 · 年度总结」：豆包把 #sumGo 加进 index.html 后没有配样式，
+   浏览器默认白底 button 被 .egg3-page 的 flex 拉成一条 1404px 白竖条
+   （18:40 实拍踩过）。js\egg3.js 的契约：纸升起来后加 .is-show 才出现。 */
+/* 【H·五轮】按豆包口径：与 .egg3-exit 同一族（同描边、同字号、同圆角），
+   主色更暖表示"往前走"；显隐仍由 js\egg3.js 的 .is-show 控制。 */
+.egg3-next{
+  position:fixed;right:32px;bottom:84px;   /* 小屏/中档：回去正上方 */
+  z-index:5;
+  padding:7px 13px;font-size:11px;letter-spacing:.12em;
+  color:#f4e6c8;
+  background:rgba(240,192,96,.16);
+  border:1px solid rgba(255,255,255,.10);
+  border-color:rgba(240,192,96,.42);
+  border-radius:999px;
+  cursor:pointer;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transform:translateY(8px);
+  transition:opacity .35s ease, transform .35s ease, visibility .35s,
+             background .2s, border-color .2s;
+}
+.egg3-next.is-show{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0)}
+.egg3-next:hover{background:rgba(240,192,96,.26);border-color:rgba(240,192,96,.7)}
 
 /* ==========================================================================
    跨页补丁：第二页左下那颗「回去」在画面② 会变成「还有一份礼物」
@@ -289,13 +318,19 @@
   .egg3-gift__say{top:18px;font-size:11px;padding:6px 11px}
   .egg3-card{width:240px;margin-left:-120px;bottom:88px;padding:14px 16px 16px 28px}
   .egg3-card::before{left:18px}
-  .egg3-card__text{font-size:12.5px;line-height:28px}
-  .egg3-card{background-image:repeating-linear-gradient(to bottom, rgba(74,66,56,.085) 0 1px, transparent 1px 28px)}
+  .egg3-card__text{font-size:14px;line-height:27.3px}
+  .egg3-card__sign{font-style:italic;letter-spacing:.16em;color:rgba(74,66,56,.48)}
+  /* 格线间距 = 行距 27.3px；local 让格线随内层滚动容器一起走 */
+  .egg3-card{background-image:repeating-linear-gradient(to bottom, rgba(74,66,56,.085) 0 1px, transparent 1px 27.3px);
+    background-position:0 40.3px;background-attachment:local}
   /* 【H·三轮】380 字正文同样要装得下：小屏/竖屏给纸条内部滚动，不许整页溢出 */
   .egg3-card{max-height:calc(100vh - 150px);overflow-y:auto;overscroll-behavior:contain}
   .egg3-card.is-show{pointer-events:auto}
   .egg3-card::-webkit-scrollbar{width:5px}
   .egg3-card::-webkit-scrollbar-thumb{background:rgba(176,136,74,.7);border-radius:6px}
+  /* 【H·五轮】667×375 / 390×844 这两档不命中 844 中档单，基础段的大胶囊会压到纸条。
+     统一小一号并退到右下安全区，和「回去」错开 52px。 */
+  .egg3-next{right:14px;bottom:52px;padding:6px 12px;font-size:10.5px}
 }
 
 /* 竖屏：不要求好用（这一页以横屏为主形态，开局就有横屏提示层兜着），
@@ -321,6 +356,16 @@
      transition 契约一律没碰。
    ========================================================================== */
 @media (min-width:1200px) and (orientation:landscape){
+  /* 【H·五轮】这一档的整组几何集中成变量：纸条、礼盒、下一页按钮都用同一套数，
+     否则「按钮贴纸条正下方 20px」只能靠猜坐标。实测 say 高 47.5px，这里取 48。 */
+  .egg3-page{
+    --wb-say-h:48px;
+    --wb-head:104px;                              /* 感谢语 48 + 到纸条 56 */
+    --wb-box-w:min(46vh,420px);
+    --wb-box-h:calc(var(--wb-box-w) * .72);       /* 高度按 0.72 比例 */
+    --wb-card-w:min(52vh,500px);
+    --wb-card-h:min(78vh, 560px, calc(100vh - var(--wb-head) - var(--wb-box-h) - 96px));
+  }
   .egg3-gift{
     display:flex;flex-direction:column;align-items:center;justify-content:center;
   }
@@ -333,25 +378,28 @@
   }
   .egg3-gift.is-show .egg3-gift__say{transform:translateY(0)}
 
-  /* 纸条【H·三轮】：380 字正文 + 署名。
-     宽 min(56vh,560px)，高度由内容决定，max-height 留出感谢语 + 42vh 礼盒 +
-     上下安全边，装不下时纸条内部滚（不是整页滚）。
-     横格间距 28px = 正文行高 28px（14.5px × 1.93），格线随内容 local 滚动，
-     滚到哪儿字都坐在格线上。 */
+  /* 纸条【H·五轮】：1280×800 实拍只有 384×296 却要装 605px 内容、一半字被硬裁。
+     宽度提到 min(52vh,500px)；高度固定成变量（组几何 + 按钮定位都要用它），
+     78vh 封顶且给感谢语 / 礼盒 / 按钮留够，不超出视口；装不下时纸条内部滚，
+     6px 暖金细滚动条必须看得见；底部留 36px，最后一行不贴圆角边。
+     横格间距 29.25px = 正文行高（15px × 1.95），格线随内容 local 滚动。 */
   .egg3-gift .egg3-card{
     position:relative;left:auto;bottom:auto;
     order:1;z-index:2;
-    width:min(48vh, 560px);
-    max-height:min(82vh, calc(58vh - 168px));
+    width:var(--wb-card-w);
+    height:var(--wb-card-h);
+    max-height:78vh;
     overflow-y:auto;overscroll-behavior:contain;
+    /* 只用 ::-webkit-scrollbar 定 6px：同时写 scrollbar-width:thin 时 Chromium
+       会以标准属性的 10px 为准，反而不是要的细条（19:20 实测踩过）。 */
     margin:0 0 -30px;                /* 底边压在盒口上 30px（要求 20~40px） */
-    padding:23px 30px 24px 44px;
+    padding:23px 30px 36px 44px;
     border-radius:4px 7px 4px 4px;
     background:
       linear-gradient(to right, rgba(0,0,0,0) 0 31px, rgba(200,86,86,.20) 31px 32px, rgba(0,0,0,0) 32px),
-      repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 27px, rgba(74,66,56,.085) 27px 28px),
+      repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 28.25px, rgba(74,66,56,.085) 28.25px 29.25px),
       linear-gradient(162deg,#fdfbf4 0%,#f8f3e8 52%,#f4eede 100%);
-    background-position:0 0, 0 51px, 0 0;   /* 首条格线落在第一行文字底部 */
+    background-position:0 0, 0 51.25px, 0 0;   /* 首条格线落在第一行文字底部 */
     background-attachment:local, local, scroll;
     box-shadow:
       0 22px 48px rgba(0,0,0,.52),
@@ -368,24 +416,30 @@
     transform:translateY(0);
     opacity:1;pointer-events:auto;   /* 纸条内部要能拖滚动条 */
   }
-  .egg3-gift .egg3-card::-webkit-scrollbar{width:7px}
-  .egg3-gift .egg3-card::-webkit-scrollbar-track{background:rgba(120,96,64,.07)}
-  .egg3-gift .egg3-card::-webkit-scrollbar-thumb{background:rgba(176,136,74,.72);border-radius:6px}
+  .egg3-gift .egg3-card::-webkit-scrollbar{width:6px}
+  .egg3-gift .egg3-card::-webkit-scrollbar-track{background:rgba(120,96,64,.09);border-radius:6px}
+  .egg3-gift .egg3-card::-webkit-scrollbar-thumb{background:rgba(200,155,80,.86);border-radius:6px}
+  .egg3-gift .egg3-card::-webkit-scrollbar-thumb:hover{background:rgba(224,180,100,.96)}
   .egg3-card::before{left:31px;top:14px;bottom:14px;background:rgba(200,86,86,.22)}
   .egg3-card::after{
     content:"";position:absolute;right:0;bottom:0;width:34px;height:34px;pointer-events:none;
     background:linear-gradient(315deg, rgba(90,70,44,.14), rgba(90,70,44,0) 62%);
     border-radius:0 0 7px 0;
   }
-  .egg3-card__text{font-size:14.5px;line-height:28px;text-align:justify}
-  .egg3-card__sign{font-size:12px;margin-top:14px;color:rgba(74,66,56,.6);text-align:right}
+  /* 【H·四轮】15px 衬线 / 1.95 行距 / .06em 字距；格线间距 29.25px 与行距同步 */
+  .egg3-card__text{font-family:var(--card-serif);font-size:15px;line-height:29.25px;
+    letter-spacing:.06em;text-align:justify;margin-bottom:.6em}
+  .egg3-card__sign{font-family:var(--card-serif);font-style:italic;letter-spacing:.16em;
+    font-size:12px;margin-top:14px;color:rgba(74,66,56,.48);text-align:right}
 
-  /* 礼盒：视口高 42%（要求 38%~46%），整组居中，绝不被裁出视口 */
+  /* 礼盒【H·五轮】：原来 min(68vh,820px) / 42vh 把整个下半屏吃掉，盒盖缎带被裁。
+     改为宽 min(46vh,420px)（≥2000px 允许 min(52vh,560px)）、高按 0.72 比例，
+     仍由 -30px 咬合把纸条压在盒口上，任何一档都不许超出视口。 */
   .egg3-gift__box{
     position:relative;left:auto;bottom:auto;
     order:2;z-index:1;
-    width:min(68vh, 820px);
-    height:42vh;
+    width:var(--wb-box-w);
+    height:var(--wb-box-h);
     margin:0;
     transform-origin:center bottom;
     transform:translateY(34px) scale(.92);
@@ -427,19 +481,18 @@
     opacity:.94;
   }
   .egg3-gift__ribbon{
-    width:min(3.6vh,30px);top:-3.2%;bottom:0;
+    width:min(2.4vh,26px);top:-3.2%;bottom:0;
   }
-  /* 蝴蝶结落在盒盖右端的露出区：纸条居中会盖住盒盖中段，
-     把结锚到右缘外侧才看得见"这是礼物"。两环 + 中间结的立体渐变沿用基础段。
-     数值：2560 盒半宽 410 / 纸条半宽 280 / 结中心 +344 宽 120 → 284~404 全在纸外；
-           1366 盒半宽 261 / 纸条半宽 184 / 结中心 +222 宽 69 → 187~256 全在纸外。 */
+  /* 【H·五轮】盒宽缩到 368~560 后，纸条（416~500）比盒子还宽，蝴蝶结再锚右缘
+     就会飘到盒外。改落在盒面中部偏下的缎带交叉处：纸条底只压盒口 30px，
+     盒面往下这一片是露出来的，两环 + 中间结跟着盒高走，不会丢"礼物感"。 */
   .egg3-gift__ribbon::after{
-    left:calc(50% + min(29vh, 344px));top:min(.5vh,6px);
+    left:50%;top:calc(var(--wb-box-h) * .46);
     width:min(9vh,120px);height:min(4.4vh,60px);
     transform:translateX(-50%);
   }
   .egg3-gift__ribbon::before{
-    left:calc(50% + min(29vh, 344px));top:min(3vh,42px);
+    left:50%;top:calc(var(--wb-box-h) * .56);
     width:min(6vh,86px);height:min(3vh,42px);
   }
 
@@ -448,6 +501,25 @@
      改 fixed（.egg3-page 有 transform，会作 containing block，等价于相对整屏），
      距视口右/下各 32px。 */
   .egg3-exit{position:fixed;left:auto;top:auto;right:32px;bottom:32px}
+
+  /* 【H·五轮】下一页按钮改到纸条正下方、水平居中，与纸条留 20px（要求 16~22px）。
+     推导：组高 = say48 + 56 + 纸条高 - 30 + 盒高 = 74 + 纸条 + 盒；
+     组在整页居中 → 纸条底 = (100vh - 组高)/2 + 104 + 纸条高；
+     再加 20px → top = 50vh + 87px + 纸条高/2 - 盒高/2。
+     .egg3-page 有 transform，fixed 以整页为 containing block，等价于相对视口。 */
+  .egg3-next{
+    left:50%;right:auto;bottom:auto;
+    top:calc(50vh + 87px + var(--wb-card-h)/2 - var(--wb-box-h)/2);
+    z-index:5;                        /* 盒 z1 / 纸条 z2 都在同一层叠上下文，不抬会被盒面盖住 */
+    transform:translateX(-50%) translateY(8px);
+    box-shadow:0 6px 22px rgba(0,0,0,.45), 0 0 18px rgba(240,192,96,.14);
+  }
+  .egg3-next.is-show{transform:translateX(-50%) translateY(0)}
+}
+
+/* ≥2000px 宽屏允许礼盒更大（min(52vh,560px)），变量沿用，几何自动跟随 */
+@media (min-width:2000px) and (orientation:landscape){
+  .egg3-page{--wb-box-w:min(52vh,560px)}
 }
 
 /* ==========================================================================
@@ -458,10 +530,23 @@
    ★ 感谢语 / 取景块 / 回去 / .egg3-stage 一律不碰，位置保持基线。
    ========================================================================== */
 @media (min-width:821px) and (max-width:1199px) and (orientation:landscape) and (max-height:500px){
-  /* 礼盒：37vh ≈ 144px，宽 240px；纸条 206px = 盒宽 86% */
+  /* 【H·六轮】844×390 实拍返工：纸条下半截被礼盒盖住、字只读到三分之一。
+     ★ 层叠顺序反过来：纸条 z2 > 盒 z1，盒盖绝不允许盖住纸条正文。
+     ★ 纸条放大到 min(58vw,430px) × min(56vh,240px)，礼盒缩到 min(32vh,180px)，
+       盒挂在纸条下方、只咬合 25px（要求 20~30px），盒体不越视口。
+     几何（844×390，stage 底 ≈372px）：
+       盒底贴 stage 底 → 盒顶 372-89.9=282.1；纸条底 = 盒顶+25 = 307.1；
+       纸条顶 = 307.1-218.4 = 88.7，感谢语底 79.5 仍留 9px 不压字。 */
+  .egg3-page{
+    --wb6-card-w:min(58vw,430px);
+    --wb6-card-h:min(56vh,240px);
+    --wb6-box-w:min(32vh,180px);
+    --wb6-box-h:calc(min(32vh,180px) * .72);
+  }
   .egg3-gift__box{
-    width:240px;height:37vh;margin-left:-120px;bottom:26px;
-    z-index:2;   /* 盒口/盖板/蝴蝶结咬住纸条底边，读作"纸插在盒里" */
+    width:var(--wb6-box-w);height:var(--wb6-box-h);
+    margin-left:calc(var(--wb6-box-w) / -2);bottom:0;
+    z-index:1;   /* 让位给纸条：盒盖不许盖住纸条正文 */
     background:
       linear-gradient(112deg, rgba(255,255,255,.22) 0 14%, rgba(255,255,255,0) 34%),
       linear-gradient(to bottom,
@@ -473,30 +558,34 @@
       linear-gradient(to bottom, rgba(255,255,255,.10), rgba(255,255,255,0) 16%),
       linear-gradient(to bottom, #333b4e 0%, #222838 16%, #171c29 74%, #0b0e16 100%);
   }
-  /* 盖板贴着盒口、只小角度后掀；蝴蝶结下移到横缎带交叉处。
-     ★ 关键：盖板/蝴蝶结都落在纸条底部 padding 区内，滚到底时
-       「甜甜的笑容。」和署名不会被斜盖条压住（H·三轮验收）。 */
-  .egg3-gift__box::before{left:-8px;right:-8px;top:2px;height:20px}
+  /* 盖板/缎带/蝴蝶结按缩小后的盒体等比收：全部落在纸条底边以下，
+     滚到底时「甜甜的笑容。」和署名不会被斜盖条压住（H·六轮判据）。 */
+  .egg3-gift__box::before{left:-5px;right:-5px;top:1px;height:12px}
   .egg3-gift__box::after{top:0;height:16%}
   .egg3-gift.is-open .egg3-gift__box::before{transform:rotate(-6deg)}
-  .egg3-gift__ribbon{width:22px;top:2px}
-  .egg3-gift__ribbon::after{width:84px;height:34px;top:26px}
-  .egg3-gift__ribbon::before{width:48px;height:28px;top:56px}
+  .egg3-gift__ribbon{width:12px;top:1px}
+  .egg3-gift__ribbon::after{width:48px;height:20px;top:14px}
+  .egg3-gift__ribbon::before{width:28px;height:16px;top:32px}
 
-  /* 纸条：底边落在盒口以下 30px，顶部给感谢语留 90px，超高就在纸条内部滚 */
+  /* 纸条：完整盖在礼盒前面（z2），高 min(56vh,240px)、宽 min(58vw,430px)，
+     超高就在纸条内部滚；底边只压住盒口 25px，顶部给感谢语留 9px。 */
   .egg3-card{
-    width:206px;margin-left:-103px;z-index:1;
-    bottom:calc(37vh - 4px);
-    max-height:calc(63vh - 104px);   /* 感谢语底 79.5px，纸条顶留到 90px 不压字 */
+    width:var(--wb6-card-w);margin-left:calc(var(--wb6-card-w) / -2);z-index:2;
+    height:var(--wb6-card-h);max-height:none;
+    bottom:calc(var(--wb6-box-h) - 25px);   /* 纸条底 = 盒顶 + 25px */
     overflow-y:auto;overscroll-behavior:contain;
-    /* 底部留 40px：滚到底时署名不会被盒口的盖板/蝴蝶结压住 */
-    padding:16px 16px 40px 30px;
+    /* 底部留 36px > 25px 咬合：滚到底时署名不会被盒口盖板/蝴蝶结压住 */
+    padding:20px 20px 36px 34px;
+    /* 上下各 18px mask 渐隐，暗示"还能往下读"；两端留 55% 不透明度，
+       别把首行/署名淡到读不清（19:26 实拍踩过全 transparent）。 */
+    -webkit-mask-image:linear-gradient(to bottom, rgba(0,0,0,.55) 0, #000 18px, #000 calc(100% - 18px), rgba(0,0,0,.55) 100%);
+    mask-image:linear-gradient(to bottom, rgba(0,0,0,.55) 0, #000 18px, #000 calc(100% - 18px), rgba(0,0,0,.55) 100%);
     border-radius:4px 7px 4px 4px;
     background:
-      linear-gradient(to right, rgba(0,0,0,0) 0 20px, rgba(200,86,86,.20) 20px 21px, rgba(0,0,0,0) 21px),
-      repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 23px, rgba(74,66,56,.085) 23px 24px),
+      linear-gradient(to right, rgba(0,0,0,0) 0 24px, rgba(200,86,86,.20) 24px 25px, rgba(0,0,0,0) 25px),
+      repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 22.75px, rgba(74,66,56,.085) 22.75px 23.75px),
       linear-gradient(162deg,#fdfbf4 0%,#f8f3e8 52%,#f4eede 100%);
-    background-position:0 0, 0 39px, 0 0;
+    background-position:0 0, 0 42.75px, 0 0;   /* 20px padding + 23.75px 行距 - 1px */
     background-attachment:local, local, scroll;
     box-shadow:0 14px 32px rgba(0,0,0,.5), 0 3px 8px rgba(0,0,0,.26),
                inset 0 1px 0 rgba(255,255,255,.72), inset 0 0 0 1px rgba(120,96,64,.07);
@@ -510,15 +599,31 @@
     transform:translateY(0);
     opacity:1;pointer-events:auto;
   }
+  /* 6px 暖金细滚动条，跟桌面同一套；必须看得见、可拖 */
   .egg3-card::-webkit-scrollbar{width:6px}
-  .egg3-card::-webkit-scrollbar-track{background:rgba(120,96,64,.07)}
-  .egg3-card::-webkit-scrollbar-thumb{background:rgba(176,136,74,.78);border-radius:6px}
-  .egg3-card::before{left:20px;top:10px;bottom:10px;background:rgba(200,86,86,.22)}
+  .egg3-card::-webkit-scrollbar-track{background:rgba(120,96,64,.09)}
+  .egg3-card::-webkit-scrollbar-thumb{background:rgba(200,155,80,.9);border-radius:6px}
+  .egg3-card::-webkit-scrollbar-thumb:hover{background:rgba(224,180,100,.96)}
+  .egg3-card::before{left:24px;top:12px;bottom:12px;background:rgba(200,86,86,.22)}
   .egg3-card::after{
     content:"";position:absolute;right:0;bottom:0;width:24px;height:24px;pointer-events:none;
     background:linear-gradient(315deg, rgba(90,70,44,.14), rgba(90,70,44,0) 62%);
     border-radius:0 0 7px 0;
   }
-  .egg3-card__text{font-size:12px;line-height:24px}   /* 行高 = 横格间距 24px */
-  .egg3-card__sign{font-size:10.5px;margin-top:12px;color:rgba(74,66,56,.6);text-align:right}
+  /* 【H·六轮】844 正文 12.5px / 行距 1.9 = 23.75px，横格间距同步 23.75px，
+     不许为了塞进一屏把字压到 9px；字坐在格线上，格线随内容 local 滚动。 */
+  .egg3-card__text{font-family:var(--card-serif);font-size:12.5px;line-height:23.75px;
+    letter-spacing:.06em;margin-bottom:.6em}       /* 行高 = 横格间距 23.75px */
+  .egg3-card__sign{font-family:var(--card-serif);font-style:italic;letter-spacing:.16em;
+    font-size:11px;margin-top:10px;color:rgba(74,66,56,.48);text-align:right}
+  .egg3-next{right:18px;bottom:56px;padding:7px 14px;font-size:10px}
+}
+
+/* 【H·四轮】首字下沉：只在 ≥1000px 宽开，手机端会吃掉一整行反而难读 */
+@media (min-width:1000px){
+  .egg3-card__text::first-letter{
+    float:left;font-size:2.2em;line-height:.98;
+    margin:.06em .10em 0 0;
+    color:#5a4632;font-weight:600;
+  }
 }

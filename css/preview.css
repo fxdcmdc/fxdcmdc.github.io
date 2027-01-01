@@ -1,0 +1,157 @@
+/* ============================================================
+   preview.css — 比心照片大图预览层（v31）
+   契约归：WorkBuddy（【H·八轮】）。本文件是**豆包写的兜底版**：
+     WorkBuddy 交付同名文件后可直接覆盖，只要保住下面这些类名。
+
+   三层：.pic-view（壳）→ .pic-view__mask（压暗，可点关闭）
+        → figure.pic-view__frame（相纸）→ img.pic-view__img
+        → .pic-view__acts 两个按钮 + .pic-view__close 右上角 X
+   ============================================================ */
+
+.pic-view{
+  position: fixed;
+  inset: 0;
+  /* v32 关键修正：这里原来是 90，而 #egg3Page 是 530 ——
+     于是预览层"打开了、图也加载了"，却被整张第三页盖得严严实实，
+     人看到的就是「拍完了，照片根本没跳出来」。
+     要盖过 530（第三页）、510（第二页）和各个彩蛋层，取 1200。 */
+  z-index: 1200;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 18px calc(74px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+}
+
+.pic-view.is-show{ display: flex; }
+
+.pic-view__mask{
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 5, 4, .84);
+  -webkit-backdrop-filter: blur(12px) saturate(.9);
+  backdrop-filter: blur(12px) saturate(.9);
+  animation: picMaskIn .26s ease both;
+}
+
+@keyframes picMaskIn{ from{ opacity: 0 } to{ opacity: 1 } }
+
+/* 相纸：白边 + 一点点暖金描边，跟 egg3.css 的纸条是一家人 */
+.pic-view__frame{
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  max-width: min(62vw, 620px);
+  max-height: 74vh;
+  padding: 12px 12px 40px;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, #fbf7ee, #f1e9d9);
+  border: 1px solid rgba(255, 214, 140, .55);
+  border-radius: 3px;
+  box-shadow:
+    0 26px 70px rgba(0, 0, 0, .62),
+    0 0 0 1px rgba(255, 233, 190, .28) inset;
+  display: flex;
+  animation: picFrameIn .34s cubic-bezier(.2, .85, .25, 1) both;
+}
+
+@keyframes picFrameIn{
+  from{ opacity: 0; transform: scale(.86) translateY(10px) }
+  to{ opacity: 1; transform: scale(1) translateY(0) }
+}
+
+.pic-view__img{
+  display: block;
+  max-width: 100%;
+  max-height: 74vh;
+  object-fit: contain;
+  background: #12100e;
+  border-radius: 1px;
+}
+
+/* 底部两个按钮 */
+.pic-view__acts{
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  z-index: 2;
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+}
+
+.pic-view__btn{
+  min-width: 124px;
+  padding: 11px 22px;
+  font: inherit;
+  font-size: 14px;
+  letter-spacing: .08em;
+  color: rgba(255, 236, 200, .92);
+  background: rgba(20, 17, 14, .72);
+  border: 1px solid rgba(255, 214, 140, .38);
+  border-radius: 999px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .16s ease, background .22s ease, border-color .22s ease;
+}
+
+.pic-view__btn:hover{ background: rgba(38, 31, 24, .86); border-color: rgba(255, 222, 160, .72); }
+.pic-view__btn:active{ transform: scale(.96); }
+
+.pic-view__btn--main{
+  color: #1a1206;
+  background: linear-gradient(180deg, #f7d995, #e8b95c);
+  border-color: rgba(255, 226, 168, .9);
+  font-weight: 600;
+}
+
+.pic-view__btn--main:hover{ background: linear-gradient(180deg, #ffeaae, #f0c66c); }
+
+/* 右上角 X */
+.pic-view__close{
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  z-index: 2;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  font-size: 22px;
+  line-height: 1;
+  color: rgba(255, 236, 200, .82);
+  background: rgba(20, 17, 14, .66);
+  border: 1px solid rgba(255, 214, 140, .34);
+  border-radius: 50%;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pic-view__close:hover{ border-color: rgba(255, 222, 160, .7); color: #fff; }
+
+/* ---- 手机横屏 844×390：主场景，照片吃高、按钮贴底 ---- */
+@media (max-height: 480px){
+  .pic-view{ padding: 8px 12px calc(54px + env(safe-area-inset-bottom, 0px)); }
+  .pic-view__frame{ max-width: min(72vw, 560px); max-height: 76vh; padding: 7px 7px 24px; }
+  .pic-view__img{ max-height: 76vh; }
+  .pic-view__acts{ bottom: max(7px, env(safe-area-inset-bottom, 0px)); gap: 10px; }
+  .pic-view__btn{ min-width: 104px; padding: 8px 16px; font-size: 12.5px; }
+  .pic-view__close{ width: 30px; height: 30px; font-size: 18px; top: 6px; right: 6px; }
+}
+
+/* ---- 竖屏 390×844 ---- */
+@media (max-width: 520px) and (orientation: portrait){
+  .pic-view{ padding: 26px 20px calc(104px + env(safe-area-inset-bottom, 0px)); }
+  .pic-view__frame{ max-width: 84vw; max-height: 58vh; padding: 10px 10px 34px; }
+  .pic-view__img{ max-height: 58vh; }
+  .pic-view__acts{ flex-direction: column; bottom: max(24px, env(safe-area-inset-bottom, 0px)); }
+  .pic-view__btn{ width: min(72vw, 300px); }
+}
+
+/* 灯箱模式（管理员点开某张）时，按钮字变了但长相不变，不需要额外样式 */
+
+@media (prefers-reduced-motion: reduce){
+  .pic-view__frame,
+  .pic-view__mask{ animation: none; }
+}

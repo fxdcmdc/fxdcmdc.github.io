@@ -1,0 +1,211 @@
+/* ============================================================
+   admin.css — 管理员照片墙（v31）
+   契约归：WorkBuddy（【H·八轮】）。本文件是**豆包写的兜底版**：
+     WorkBuddy 交付同名文件后可直接覆盖，只要保住这些类名。
+
+   结构： #adminPage.admin > .admin-bg / header.admin-head / ul#admGrid.admin-grid
+          > p.admin-empty / footer.admin-foot
+   网格项由 DeepSeek 的 js\admin_ui.js 生成： li.admin-cell > img.admin-cell__img + span.admin-cell__no
+   ============================================================ */
+
+.admin{
+  position: fixed;
+  inset: 0;
+  z-index: 1300;   /* v32：原来是 85，被 #egg3Page 的 530 压住，一并抬上来 */
+  display: none;
+  flex-direction: column;
+  padding: 26px clamp(20px, 4vw, 56px) 0;
+  box-sizing: border-box;
+  color: #efe7d6;
+  font-family: "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", "SimSun", 宋体, serif;
+  overflow: hidden;
+}
+
+.admin.is-show{ display: flex; }
+
+.admin-bg{
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(120% 80% at 50% -10%, rgba(90, 62, 28, .38), transparent 70%),
+    linear-gradient(180deg, #0b0906, #070605 60%, #050403);
+}
+
+.admin-bg::after{
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: .35;
+  background-image:
+    linear-gradient(rgba(255, 214, 140, .07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 214, 140, .07) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(80% 60% at 50% 0%, #000 20%, transparent 85%);
+  -webkit-mask-image: radial-gradient(80% 60% at 50% 0%, #000 20%, transparent 85%);
+}
+
+/* ---- 头部 ---- */
+.admin-head{
+  flex: 0 0 auto;
+  text-align: center;
+  padding-bottom: 14px;
+}
+
+.admin-kicker{
+  margin: 0 0 6px;
+  font-size: 10.5px;
+  letter-spacing: .3em;
+  color: rgba(255, 214, 140, .55);
+}
+
+.admin-title{
+  margin: 0 0 4px;
+  font-size: clamp(19px, 2.2vw, 26px);
+  font-weight: 500;
+  letter-spacing: .16em;
+  color: #f6e6c6;
+}
+
+.admin-sub{
+  margin: 0;
+  font-size: 11.5px;
+  letter-spacing: .08em;
+  color: rgba(239, 231, 214, .5);
+}
+
+.admin-sub b{ color: #f2c766; font-weight: 600; }
+
+/* ---- 网格 ---- */
+.admin-grid{
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0 0 12px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  align-content: start;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(242, 199, 102, .55) transparent;
+}
+
+.admin-grid::-webkit-scrollbar{ width: 6px; }
+.admin-grid::-webkit-scrollbar-track{ background: rgba(255, 255, 255, .04); }
+.admin-grid::-webkit-scrollbar-thumb{
+  background: rgba(242, 199, 102, .55);
+  border-radius: 3px;
+}
+
+.admin-cell{
+  position: relative;
+  margin: 0;
+  aspect-ratio: 3 / 4;
+  border: 1px solid rgba(255, 214, 140, .26);
+  border-radius: 4px;
+  overflow: hidden;
+  cursor: pointer;
+  background: #12100e;
+  transition: border-color .22s ease, transform .18s ease, box-shadow .22s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.admin-cell:hover{
+  border-color: rgba(255, 222, 160, .72);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .55);
+}
+
+.admin-cell__img{
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.admin-cell__no{
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  letter-spacing: .1em;
+  color: rgba(255, 236, 200, .9);
+  background: rgba(10, 8, 6, .62);
+  border: 1px solid rgba(255, 214, 140, .3);
+  border-radius: 3px;
+}
+
+/* ---- 空态 ---- */
+.admin-empty{
+  display: none;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: .08em;
+  color: rgba(239, 231, 214, .42);
+  text-align: center;
+}
+
+.admin.is-empty .admin-grid{ display: none; }
+.admin.is-empty .admin-empty{ display: flex; }
+
+/* ---- 底部按钮 ---- */
+.admin-foot{
+  flex: 0 0 auto;
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+  padding: 10px 0 max(18px, env(safe-area-inset-bottom, 0px));
+}
+
+.admin-btn{
+  padding: 10px 24px;
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: .1em;
+  color: rgba(255, 236, 200, .92);
+  background: rgba(22, 18, 14, .8);
+  border: 1px solid rgba(255, 214, 140, .38);
+  border-radius: 999px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .22s ease, border-color .22s ease, transform .16s ease;
+}
+
+.admin-btn:hover{ background: rgba(40, 33, 25, .9); border-color: rgba(255, 222, 160, .72); }
+.admin-btn:active{ transform: scale(.96); }
+
+.admin-btn--danger{
+  color: rgba(255, 190, 178, .92);
+  border-color: rgba(226, 122, 104, .45);
+}
+
+.admin-btn--danger:hover{
+  background: rgba(70, 26, 22, .72);
+  border-color: rgba(240, 150, 132, .8);
+}
+
+/* ---- 手机横屏 844×390：4 列，头部压扁 ---- */
+@media (max-height: 480px){
+  .admin{ padding: 12px 16px 0; }
+  .admin-head{ padding-bottom: 8px; }
+  .admin-kicker{ font-size: 9px; margin-bottom: 3px; }
+  .admin-title{ font-size: 17px; }
+  .admin-sub{ font-size: 10px; }
+  .admin-grid{ grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .admin-foot{ padding: 6px 0 max(8px, env(safe-area-inset-bottom, 0px)); }
+  .admin-btn{ padding: 7px 16px; font-size: 11.5px; }
+}
+
+/* ---- 竖屏 390×844：2 列 ---- */
+@media (max-width: 520px) and (orientation: portrait){
+  .admin{ padding: 30px 16px 0; }
+  .admin-grid{ grid-template-columns: repeat(2, 1fr); gap: 10px; }
+}
