@@ -59,7 +59,7 @@
      里面再引用的 js/heart_ui.js 也跟着走旧缓存。
      曾经踩过：手机上 heart_ui.js 还是 v24 之前的版本，拍完照根本不发消息，
      礼物盒自然永远不弹，而电脑端因为缓存不同看着一切正常。 */
-  var VER = "28";
+  var VER = "33";
   var HEART_SRC = "./heart.html?v=" + VER;
 
   /* v28：同源轮询兜底（比 postMessage 硬）。
@@ -455,6 +455,21 @@
     /* 冷启动时 preload() 可能比 DOM 解析更早被调用（core.js 首屏空闲就喊了），
        那时 fetch 不依赖 DOM，其实不用补；这里只保证 DOM 一好就把预载踢起来。 */
     if (preloadState.started) { /* 已经在跑，什么都不用做 */ }
+
+    /* v33：**首屏就开始偷偷下模型**（业主 2027-01-01 实测：国内直连 GitHub Pages
+       只有 ~66KB/s，12MB 的识别模型要 3~4 分钟。等进了第三页才下，人只能盯着
+       「正在载入识别模型 2%」干等，观感就是「点了开相机一点用都没有」。）
+       现在只要不是省流量模式，进站就地就开始下；走口令 → 喷粉 → 青蛙 → 哭笑脸
+       那 1~2 分钟动画，正好把下载吃掉大半，到第三页通常已经好了。
+       预载失败一律静默 —— 它只是提速，永远不能变成故障源。 */
+    if (!preloadState.started &&
+        !(navigator.connection && navigator.connection.saveData)) {
+      if (typeof requestIdleCallback === "function") {
+        requestIdleCallback(function () { preload(); }, { timeout: 3000 });
+      } else {
+        setTimeout(function () { preload(); }, 1200);
+      }
+    }
   }
 
   var preloadState = { started: false, done: 0, total: 7, aborted: false };

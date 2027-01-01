@@ -153,6 +153,8 @@
     render();
   }
 
+  var loadingSince = 0;
+
   function render() {
     var s = state.last;
     var h;
@@ -162,6 +164,17 @@
     if (state.notice && (state.notice.kind === "err" || !s)) h = state.notice;
     else if (state.block) h = state.block;
     else h = (s && s.hint) ? { text: s.hint, kind: s.kind || "wait" } : composeHint(s);
+
+    /* v33：模型那 12MB 在国内直连要 3~4 分钟，光甩一个百分比，
+       人只会以为「点了没反应」。超过 6 秒还没好就把预期时间说出来。 */
+    if (/载入识别模型/.test(h.text)) {
+      if (!loadingSince) loadingSince = Date.now();
+      if (Date.now() - loadingSince > 6000 && h.text.indexOf("首次") < 0) {
+        h = { text: h.text.replace(/…*\s*$/, "") + "…首次要等 2~4 分钟，下过一次以后就秒开", kind: h.kind };
+      }
+    } else {
+      loadingSince = 0;
+    }
 
     if (el.hintText.textContent !== h.text) el.hintText.textContent = h.text;
     el.hint.className = "heart-hint is-" + h.kind;
