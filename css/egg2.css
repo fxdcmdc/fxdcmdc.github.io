@@ -320,9 +320,28 @@
   }
 }
 
+/* ---------- D-16：更多装饰 + 错拍呼吸 ----------
+   每套 16 个节点（DOM 共 32 个），宽屏全显；手机 844/667 和竖屏隐藏每套 4 个
+   小号 .egg2-dot--opt，各显 12 个。进出场仍走 .egg2-dot 的 transition（--d 错峰），
+   全部进场完成后再开始轻微呼吸；只动 opacity / transform，不用 blur。 */
+.egg2-dot--opt{ /* 宽屏保留；窄屏在下面的媒体查询里隐藏 */ }
+@media (max-width:999px), (orientation:portrait){
+  .egg2-dot.egg2-dot--opt{display:none}
+}
+@keyframes egg2-breathe{
+  0%,100%{opacity:var(--o,.4);transform:translateY(0) scale(1)}
+  50%{opacity:calc(var(--o,.4) * .72);transform:translateY(-1.5px) scale(1.025)}
+}
+.egg2-page.is-a .egg2-deco--a .egg2-dot,
+.egg2-page.is-b .egg2-deco--b .egg2-dot{
+  animation:egg2-breathe 4.8s ease-in-out infinite;
+  animation-delay:calc(var(--d,0ms) + 1000ms);
+}
+
 /* ---------- 减弱动效：全部到位，且必须写终态 ---------- */
 @media (prefers-reduced-motion:reduce){
   .egg2-page,.egg2-group,.egg2-card,.egg2-but,.egg2-photo,.egg2-dot,.egg2-exit{transition-duration:.01ms!important}
+  .egg2-dot{animation:none!important}
   .egg2-page.is-b .egg2-card--one{transform:none}
   .egg2-page.is-b .egg2-card--two{transform:rotate(.8deg)}
   .egg2-page.is-a .egg2-card--two{transform:rotate(1.2deg)}

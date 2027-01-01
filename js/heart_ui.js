@@ -311,10 +311,18 @@
 
       el.result.classList.add("is-show");
 
+      /* v28：先落一个同源可见的标记，再发消息。
+         父页（彩蛋第三页）除了听 postMessage，还会轮询这个时间戳——
+         有些浏览器（尤其 iOS 上的嵌入场景）会把 iframe 发出去的消息吞掉，
+         只靠 postMessage 的话表现就是「照片存好了、礼物盒永远不出现」。
+         标记必须在 notify 之前写，这样即便 postMessage 这一步炸了也能兜住。 */
+      window.__HEART_SAVED = Date.now();
+
       /* v24：存下来了，告诉父页 —— 彩蛋第三页收到这条才弹礼物盒。
          判据放在这里（相纸真的加了 is-show、下载链接也备好之后），
          不是点按钮那一刻，避免"相纸还没看见礼物盒先蹦出来"。 */
       notify("heart:saved", {
+        at: window.__HEART_SAVED,
         name: el.btnDownload.download || "比心.png",
         tip: el.resultTip ? el.resultTip.textContent : ""
       });
@@ -325,6 +333,8 @@
 
   el.btnBack.addEventListener("click", function () {
     el.result.classList.remove("is-show");
+    /* v28：重拍就把标记清掉，否则父页的轮询兜底会以为"还是这张已存"，下次不弹。 */
+    window.__HEART_SAVED = 0;
     setTimeout(function () {
       if (el.resultImg.src && el.resultImg.src.indexOf("blob:") === 0) {
         URL.revokeObjectURL(el.resultImg.src);

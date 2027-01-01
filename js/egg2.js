@@ -115,34 +115,67 @@
   }
 
   /* ---------- 两套装饰：内联 SVG path，禁 emoji / 外链图 ----------
-     节点长相与出场由 css\egg2.css 的 .egg2-dot / --d / --o 管；这里只给坐标、大小、
-     错峰毫秒、目标透明度。A 套一个主泪（52px）+ 云 + 两滴小泪 + 两点；B 套一道弧光
-     （78px）当主视觉 + 光点 + 星星。一套 6 个，主次拉开，不铺满。 */
+     D-16：每套加到 16 个（DOM 共 32 个 ≤40），宽屏全显；手机/竖屏隐藏每套 4 个
+     小号 opt 节点后各显 12 个。大小分层：1 大 + 4 中 + 11 小（A/B 同）。
+     A 套：冷蓝云/泪 4 个保留“哭”的识别形，其余金色为主 + 少量米白；
+            配色 3 种：#a8c4e0(蓝)、#f0c060(金)、#f5efe0(米白)。
+     B 套：金色为主 + 少量米白/暖黄；3 种：#f0c060、#f5efe0、#ffe08a。 */
   var PATHS = {
     tear: "M12 2.4c4.2 6 6.2 9.1 6.2 12.1a6.2 6.2 0 0 1-12.4 0c0-3 2-6.1 6.2-12.1z",
     cloud: "M4.6 16.4a4.2 4.2 0 0 1 .5-8.3 6.6 6.6 0 0 1 12.6 1.5 3.9 3.9 0 0 1-.6 7.4H4.6z",
     dot: "M12 4a3.2 3.2 0 1 1 0 6.4A3.2 3.2 0 0 1 12 4z",
     star: "M12 3.2l2.1 5.4 5.7 .4-4.4 3.7 1.5 5.5L12 15.2l-4.9 3 1.5-5.5L4.2 9l5.7-.4z",
     glow: "M12 5.6a6.4 6.4 0 1 1 0 12.8 6.4 6.4 0 0 1 0-12.8z",
-    arc: "M2 20Q12 2 22 20"
+    arc: "M2 20Q12 2 22 20",
+    sparkle: "M12 1.6l2 8.4 8.4 2-8.4 2-2 8.4-2-8.4-8.4-2 8.4-2z",
+    heart: "M12 20.8C8.2 17.8 3.3 14.2 3.3 8.9A4.5 4.5 0 0 1 12 6.9a4.5 4.5 0 0 1 8.7 2c0 5.3-4.9 8.9-8.7 11.9z",
+    ring: "M12 3.1a8.9 8.9 0 1 1 0 17.8 8.9 8.9 0 0 1 0-17.8z",
+    confetti: "M3.4 8.8L9.7 4l8.7 2.6-2.4 7.6-7.4 4.3-5.2-4.2z",
+    snow: "M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17",
+    cross: "M12 2.4v19.2M2.4 12h19.2"
   };
-  /* 坐标不写死百分比：按便签实际矩形贴着它的左边摆（宽屏/横屏）；窄竖屏左边没地方，
-     改成摆在便签上方和两侧留白。这两个坐标都是“相对便签左上角”的 px。 */
+  var GOLD = "#f0c060", WHITE = "#f5efe0", WARM = "#ffe08a", BLUE = "#a8c4e0";
+  /* wide = 相对便签左上角的 px（宽屏/手机横屏用）；narrow = 竖屏时相对便签左上角
+     的 px（放在便签上方/两侧）。d=出场延迟 ms，同时用于呼吸动画的错拍。 */
   var DECO_A = [
-    { k: "cloud", s: 46, o: 0.38, d: 0,   wide: [-78,   6], narrow: [  4, -66] },
-    { k: "tear",  s: 52, o: 0.62, d: 70,  wide: [-66,  68], narrow: [252, -92] }, /* 主视觉：最大那滴 */
-    { k: "tear",  s: 20, o: 0.42, d: 140, wide: [-44, 136], narrow: [-28, 132] },
-    { k: "tear",  s: 15, o: 0.34, d: 210, wide: [-30, 178], narrow: [332, 160] },
-    { k: "dot",   s: 9,  o: 0.36, d: 280, wide: [-14,  30], narrow: [ 70, -30] },
-    { k: "dot",   s: 7,  o: 0.32, d: 350, wide: [-18, 118], narrow: [330,  50] }
+    /* --- 原 6 个（保留形态/位置骨架） --- */
+    { k: "cloud", s: 46, o: 0.38, d: 0,   c: BLUE,  wide: [-78,   6], narrow: [  4, -66] },
+    { k: "tear",  s: 52, o: 0.62, d: 70,  c: BLUE,  wide: [-66,  68], narrow: [252, -92] }, /* 大：主泪 */
+    { k: "tear",  s: 20, o: 0.42, d: 140, c: BLUE,  wide: [-44, 136], narrow: [-28, 132] }, /* 中 */
+    { k: "tear",  s: 15, o: 0.34, d: 210, c: BLUE,  wide: [-30, 178], narrow: [332, 160] },
+    { k: "dot",   s: 9,  o: 0.36, d: 280, c: GOLD,  wide: [-14,  30], narrow: [ 70, -30] },
+    { k: "dot",   s: 7,  o: 0.32, d: 350, c: WHITE, wide: [-18, 118], narrow: [330,  50] },
+    /* --- 新增 10 个：上/下/左留白散开，右缘不越过 dot9 的 -5 --- */
+    { k: "heart",   s: 28, o: 0.52, d: 40,  c: GOLD,  wide: [-52, -32], narrow: [ 40, -84] }, /* 中 */
+    { k: "ring",    s: 30, o: 0.36, d: 110, c: WHITE, wide: [-92,  20], narrow: [-22, -40] }, /* 中 */
+    { k: "sparkle", s: 20, o: 0.50, d: 180, c: GOLD,  wide: [-42, -58], narrow: [100,-110] },
+    { k: "sparkle", s: 13, o: 0.40, d: 250, c: GOLD,  wide: [-96, 150], narrow: [150,-150], opt: true },
+    { k: "confetti", s: 18, o: 0.46, d: 320, c: GOLD,  wide: [-70, 220], narrow: [180, -60] },
+    { k: "confetti", s: 12, o: 0.34, d: 390, c: GOLD,  wide: [-88,  58], narrow: [240,-130], opt: true },
+    { k: "snow",    s: 15, o: 0.48, d: 460, c: GOLD,  wide: [-60, 258], narrow: [260,-100] },
+    { k: "cross",   s: 14, o: 0.32, d: 530, c: WHITE, wide: [-98,   8], narrow: [ 60,-150], opt: true },
+    { k: "arc",     s: 22, o: 0.38, d: 600, c: GOLD,  wide: [-88, -56], narrow: [290, -40] },
+    { k: "dot",     s: 6,  o: 0.30, d: 670, c: GOLD,  wide: [-34, 240], narrow: [320,-150], opt: true }
   ];
   var DECO_B = [
-    { k: "arc",  s: 78, o: 0.42, d: 0,   wide: [-84,   0], narrow: [234, -112] }, /* 主视觉：弧光 */
-    { k: "glow", s: 44, o: 0.42, d: 70,  wide: [-62,  76], narrow: [ 10,  -80] },
-    { k: "star", s: 22, o: 0.54, d: 140, wide: [-34, 142], narrow: [-24,  120] },
-    { k: "star", s: 14, o: 0.44, d: 210, wide: [-20,  34], narrow: [332,   34] },
-    { k: "dot",  s: 11, o: 0.48, d: 280, wide: [-10, 180], narrow: [-18,  168] },
-    { k: "glow", s: 18, o: 0.40, d: 350, wide: [-50, 112], narrow: [330,   86] }
+    /* --- 原 6 个 --- */
+    { k: "arc",  s: 78, o: 0.42, d: 0,   c: GOLD,  wide: [-84,   0], narrow: [234, -112] }, /* 大：弧光 */
+    { k: "glow", s: 44, o: 0.42, d: 70,  c: GOLD,  wide: [-62,  76], narrow: [ 10,  -80] }, /* 中 */
+    { k: "star", s: 22, o: 0.54, d: 140, c: GOLD,  wide: [-34, 142], narrow: [-24,  120] },
+    { k: "star", s: 14, o: 0.44, d: 210, c: GOLD,  wide: [-20,  34], narrow: [332,   34] },
+    { k: "dot",  s: 11, o: 0.48, d: 280, c: GOLD,  wide: [-10, 180], narrow: [-18,  168] }, /* 最右：右缘 +1 */
+    { k: "glow", s: 18, o: 0.40, d: 350, c: GOLD,  wide: [-50, 112], narrow: [330,   86] },
+    /* --- 新增 10 个：上方/下方/左侧留白，右缘不越过 dot11 的 +1 --- */
+    { k: "heart",   s: 30, o: 0.50, d: 40,  c: GOLD,  wide: [-52, -28], narrow: [ 45, -88] }, /* 中 */
+    { k: "ring",    s: 32, o: 0.34, d: 110, c: WHITE, wide: [-78,  18], narrow: [-20, -44] }, /* 中 */
+    { k: "sparkle", s: 24, o: 0.56, d: 180, c: GOLD,  wide: [-40, -58], narrow: [105,-112] }, /* 中 */
+    { k: "sparkle", s: 16, o: 0.42, d: 250, c: GOLD,  wide: [-86, 120], narrow: [150,-150], opt: true },
+    { k: "sparkle", s: 11, o: 0.38, d: 320, c: WARM,  wide: [-70, 210], narrow: [185, -64] },
+    { k: "confetti", s: 20, o: 0.46, d: 390, c: GOLD,  wide: [-62, 238], narrow: [215,-128] },
+    { k: "confetti", s: 13, o: 0.34, d: 460, c: WHITE, wide: [-78,  58], narrow: [250,-150], opt: true },
+    { k: "snow",    s: 16, o: 0.50, d: 530, c: GOLD,  wide: [-54, 262], narrow: [265, -98] },
+    { k: "cross",   s: 14, o: 0.32, d: 600, c: WARM,  wide: [-84, 160], narrow: [ 70,-150], opt: true },
+    { k: "dot",     s: 7,  o: 0.30, d: 670, c: WHITE, wide: [-30, 230], narrow: [320,-142], opt: true }
   ];
 
   function buildDeco(host, list) {
@@ -155,6 +188,8 @@
       svg.setAttribute("aria-hidden", "true");
       svg.setAttribute("focusable", "false");
       svg.setAttribute("class", "egg2-dot");
+      if (it.opt) svg.classList.add("egg2-dot--opt");
+      if (it.c) svg.style.color = it.c;
       svg.style.left = "0px";
       svg.style.top = "0px";
       svg.style.width = it.s + "px";
@@ -164,10 +199,10 @@
       svg.style.setProperty("--o", it.o);
       var p = document.createElementNS(NS, "path");
       p.setAttribute("d", PATHS[it.k] || PATHS.dot);
-      if (it.k === "arc") {
+      if (it.k === "arc" || it.k === "ring" || it.k === "cross" || it.k === "snow") {
         p.setAttribute("fill", "none");
         p.setAttribute("stroke", "currentColor");
-        p.setAttribute("stroke-width", "1.6");
+        p.setAttribute("stroke-width", it.k === "arc" ? "1.6" : (it.k === "ring" ? "1.25" : "1.05"));
         p.setAttribute("stroke-linecap", "round");
         p.setAttribute("stroke-linejoin", "round");
       } else if (it.k === "glow") {

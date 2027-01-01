@@ -120,17 +120,29 @@
 }
 .egg3-gift.is-show .egg3-gift__say{opacity:1;transform:translateX(-50%) translateY(0)}
 
-/* 盒体：黑金 + 一条竖丝带。点击就是盒盖 #giftLid。 */
+/* 盒体：黑金 + 一条竖丝带。点击就是盒盖 #giftLid。
+   【H·二轮 · 质感】深色背景上要读得出"这是个盒子"，所以盒面给三段明度
+   （顶亮 / 正中间 / 侧面暗 / 盒底更深）、沿左棱一条暖金高光、盒外大而软的投影，
+   并在背景里织一条横向缎带，与竖带交叉压出层次。 */
 .egg3-gift__box{
   position:absolute;left:50%;bottom:30px;transform-origin:center bottom;
   width:118px;height:86px;margin-left:-59px;
   border:0;padding:0;cursor:pointer;
-  border-radius:8px;
-  background:linear-gradient(160deg, #1a1d27, #0d1017 62%);
+  border-radius:8px;isolation:isolate;
+  background:
+    /* 横缎带（左暗右亮 + 一道斜向高光），压在盒面之上、竖带之下 */
+    linear-gradient(112deg, rgba(255,255,255,.22) 0 14%, rgba(255,255,255,0) 34%),
+    linear-gradient(to bottom, transparent 0 44%, #a9762c 44%, #ffdf9b 48%, #e0ac50 53%, #8f6020 57%, transparent 57%),
+    /* 左棱暖金高光 / 右侧暗面 / 顶部受光 */
+    linear-gradient(90deg, rgba(255,205,120,.55) 0 1px, rgba(255,255,255,0) 1px),
+    linear-gradient(90deg, rgba(255,255,255,.055) 0 14%, rgba(0,0,0,0) 42%, rgba(0,0,0,.42) 100%),
+    linear-gradient(to bottom, rgba(255,255,255,.10), rgba(255,255,255,0) 16%),
+    linear-gradient(to bottom, #333b4e 0%, #222838 16%, #171c29 74%, #0b0e16 100%);
   box-shadow:
-    0 14px 30px rgba(0,0,0,.55),
-    inset 0 1px 0 rgba(255,255,255,.08),
-    inset 0 0 0 1px rgba(240,192,96,.20);
+    0 40px 80px rgba(0,0,0,.55),
+    0 14px 30px rgba(0,0,0,.5),
+    inset 0 1px 0 rgba(255,225,170,.30),
+    inset 0 0 0 1px rgba(240,192,96,.26);
   /* 出现：从底下顶上来 + 轻微过冲（不用弹簧曲线，会显得廉价） */
   transform:translateY(34px) scale(.92);
   opacity:0;
@@ -138,32 +150,64 @@
 }
 .egg3-gift.is-show .egg3-gift__box{transform:translateY(0) scale(1);opacity:1}
 
-/* 盒盖（就是按钮本身的上半部分）——用 ::before 画一条盖子缝 + 掀盖时的抬起 */
+/* 盒盖：一块有厚度的盖板 —— 顶面 + 前侧一条厚度边 + 沿棱暖金线 */
 .egg3-gift__box::before{
   content:"";position:absolute;left:-6px;right:-6px;top:-9px;height:22px;
-  border-radius:6px;
-  background:linear-gradient(160deg, #232734, #141822 70%);
-  box-shadow:0 4px 12px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.10),
-             inset 0 0 0 1px rgba(240,192,96,.24);
-  transform-origin:left center;
+  z-index:2;border-radius:6px;
+  background:
+    linear-gradient(to bottom, rgba(255,225,170,.30) 0 1px, rgba(255,255,255,0) 1px),
+    linear-gradient(to bottom, #3a4257 0%, #2b3244 68%, #171c28 calc(100% - 9px), #10141e calc(100% - 9px));
+  box-shadow:0 6px 16px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.14),
+             inset 0 0 0 1px rgba(240,192,96,.30);
+  transform-origin:center bottom;
   transition:transform .40s cubic-bezier(.3,.8,.4,1), opacity .3s;
 }
 .egg3-gift.is-open .egg3-gift__box::before{
-  transform:rotate(-24deg) translate(-16px, -14px);
-  opacity:.55;
+  transform:translateY(-7px) rotate(-6deg);
+  opacity:.90;
 }
-/* 竖丝带 */
+/* 盒口暖光：盖子掀开的那条缝里透出来，让人知道"里面还亮着"。
+   z-index 放在盖板之下、盒面之上；只在 is-open 时亮起。 */
+.egg3-gift__box::after{
+  content:"";position:absolute;left:4%;right:4%;top:-4%;height:16%;
+  z-index:1;border-radius:50%;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 100%,
+    rgba(255,214,140,.92), rgba(255,190,100,.34) 54%, rgba(255,180,90,0) 78%);
+  opacity:0;transition:opacity .45s ease .1s;
+}
+.egg3-gift.is-open .egg3-gift__box::after{opacity:1}
+
+/* 竖丝带：有宽有窄（基础 14px，宽屏段放大）、左暗右亮、斜向缎子反光 */
 .egg3-gift__ribbon{
   position:absolute;left:50%;top:-9px;bottom:0;width:14px;transform:translateX(-50%);
-  background:linear-gradient(to bottom, rgba(240,192,96,.92), rgba(206,150,58,.78));
-  opacity:.9;
+  z-index:3;
+  background:
+    linear-gradient(112deg, rgba(255,255,255,.34) 0 18%, rgba(255,255,255,0) 42%),
+    linear-gradient(90deg, #8f6020 0%, #e6b562 34%, #ffe6ac 52%, #d8a348 78%, #8a5c1e 100%);
+  box-shadow:0 0 12px rgba(240,192,96,.18), inset -1px 0 3px rgba(80,50,10,.35);
+  opacity:.96;
 }
+/* 蝴蝶结：两个环 + 中间结，用三层径向渐变画出来，不是一个光晕 */
 .egg3-gift__ribbon::after{
-  content:"";position:absolute;left:-13px;top:-13px;width:40px;height:18px;
-  border-radius:50%;
-  background:radial-gradient(ellipse at 50% 50%, rgba(240,192,96,.85), rgba(240,192,96,0) 70%);
+  content:"";position:absolute;left:50%;top:-20px;width:76px;height:32px;
+  transform:translateX(-50%);
+  background:
+    radial-gradient(ellipse 42% 52% at 27% 50%, rgba(0,0,0,0) 50%, #ffe6ac 55%, #e6b562 76%, #a9762c 93%, rgba(0,0,0,0) 96%),
+    radial-gradient(ellipse 42% 52% at 73% 50%, rgba(0,0,0,0) 50%, #ffe6ac 55%, #e6b562 76%, #a9762c 93%, rgba(0,0,0,0) 96%),
+    radial-gradient(circle at 50% 50%, #fff0c8 0 14%, #e0ac50 17% 30%, rgba(0,0,0,0) 33%);
+  filter:drop-shadow(0 3px 5px rgba(0,0,0,.45));
 }
-.egg3-gift.is-open .egg3-gift__ribbon{opacity:.35}
+/* 两条垂下的带尾 */
+.egg3-gift__ribbon::before{
+  content:"";position:absolute;left:50%;top:9px;width:44px;height:26px;
+  transform:translateX(-50%);
+  background:
+    linear-gradient(172deg, #ffe0a0, #c08c38 85%) left top / 44% 100% no-repeat,
+    linear-gradient(188deg, #ffe0a0, #c08c38 85%) right top / 44% 100% no-repeat;
+  border-radius:2px 2px 4px 4px;
+  filter:drop-shadow(0 2px 4px rgba(0,0,0,.4));
+}
+.egg3-gift.is-open .egg3-gift__ribbon{opacity:.55}
 
 /* ---------- 那张纸 ----------
    沿用彩蛋第二页的横格纸语言（米白 + 淡横线 + 左侧淡红页边线），
@@ -247,6 +291,11 @@
   .egg3-card::before{left:18px}
   .egg3-card__text{font-size:12.5px;line-height:28px}
   .egg3-card{background-image:repeating-linear-gradient(to bottom, rgba(74,66,56,.085) 0 1px, transparent 1px 28px)}
+  /* 【H·三轮】380 字正文同样要装得下：小屏/竖屏给纸条内部滚动，不许整页溢出 */
+  .egg3-card{max-height:calc(100vh - 150px);overflow-y:auto;overscroll-behavior:contain}
+  .egg3-card.is-show{pointer-events:auto}
+  .egg3-card::-webkit-scrollbar{width:5px}
+  .egg3-card::-webkit-scrollbar-thumb{background:rgba(176,136,74,.7);border-radius:6px}
 }
 
 /* 竖屏：不要求好用（这一页以横屏为主形态，开局就有横屏提示层兜着），
@@ -258,6 +307,8 @@
   .egg3-gift{left:0}
   .egg3-page.is-gift .egg3-cam{flex:1 1 auto}
   .egg3-gift__say{white-space:normal;text-align:center;max-width:78vw}
+  .egg3-card{max-height:calc(100vh - 170px);overflow-y:auto;overscroll-behavior:contain}
+  .egg3-card.is-show{pointer-events:auto}
 }
 
 /* ==========================================================================
@@ -282,19 +333,26 @@
   }
   .egg3-gift.is-show .egg3-gift__say{transform:translateY(0)}
 
-  /* 纸条：横格纸 + 左侧淡红页边线 + 右下卷边，和 css\egg2.css 的便签同一套语言 */
+  /* 纸条【H·三轮】：380 字正文 + 署名。
+     宽 min(56vh,560px)，高度由内容决定，max-height 留出感谢语 + 42vh 礼盒 +
+     上下安全边，装不下时纸条内部滚（不是整页滚）。
+     横格间距 28px = 正文行高 28px（14.5px × 1.93），格线随内容 local 滚动，
+     滚到哪儿字都坐在格线上。 */
   .egg3-gift .egg3-card{
     position:relative;left:auto;bottom:auto;
     order:1;z-index:2;
-    width:min(46vh, 420px);
+    width:min(48vh, 560px);
+    max-height:min(82vh, calc(58vh - 168px));
+    overflow-y:auto;overscroll-behavior:contain;
     margin:0 0 -30px;                /* 底边压在盒口上 30px（要求 20~40px） */
-    padding:22px 30px 26px 44px;
+    padding:23px 30px 24px 44px;
     border-radius:4px 7px 4px 4px;
     background:
       linear-gradient(to right, rgba(0,0,0,0) 0 31px, rgba(200,86,86,.20) 31px 32px, rgba(0,0,0,0) 32px),
-      repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 33.5px, rgba(74,66,56,.085) 33.5px 34.5px),
+      repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 27px, rgba(74,66,56,.085) 27px 28px),
       linear-gradient(162deg,#fdfbf4 0%,#f8f3e8 52%,#f4eede 100%);
-    background-position:0 0;
+    background-position:0 0, 0 51px, 0 0;   /* 首条格线落在第一行文字底部 */
+    background-attachment:local, local, scroll;
     box-shadow:
       0 22px 48px rgba(0,0,0,.52),
       0 4px 10px rgba(0,0,0,.28),
@@ -308,22 +366,25 @@
   .egg3-gift .egg3-card.is-show{
     clip-path:inset(0 0 0 0);
     transform:translateY(0);
-    opacity:1;
+    opacity:1;pointer-events:auto;   /* 纸条内部要能拖滚动条 */
   }
+  .egg3-gift .egg3-card::-webkit-scrollbar{width:7px}
+  .egg3-gift .egg3-card::-webkit-scrollbar-track{background:rgba(120,96,64,.07)}
+  .egg3-gift .egg3-card::-webkit-scrollbar-thumb{background:rgba(176,136,74,.72);border-radius:6px}
   .egg3-card::before{left:31px;top:14px;bottom:14px;background:rgba(200,86,86,.22)}
   .egg3-card::after{
     content:"";position:absolute;right:0;bottom:0;width:34px;height:34px;pointer-events:none;
     background:linear-gradient(315deg, rgba(90,70,44,.14), rgba(90,70,44,0) 62%);
     border-radius:0 0 7px 0;
   }
-  .egg3-card__text{font-size:16px;line-height:34px}   /* 行高 = 横格间距 */
-  .egg3-card__sign{font-size:12px;margin-top:10px}
+  .egg3-card__text{font-size:14.5px;line-height:28px;text-align:justify}
+  .egg3-card__sign{font-size:12px;margin-top:14px;color:rgba(74,66,56,.6);text-align:right}
 
   /* 礼盒：视口高 42%（要求 38%~46%），整组居中，绝不被裁出视口 */
   .egg3-gift__box{
     position:relative;left:auto;bottom:auto;
     order:2;z-index:1;
-    width:min(56vh, 760px);
+    width:min(68vh, 820px);
     height:42vh;
     margin:0;
     transform-origin:center bottom;
@@ -331,13 +392,30 @@
     transition:transform .46s cubic-bezier(.2,.7,.3,1.06), opacity .38s ease;
   }
   .egg3-gift.is-show .egg3-gift__box{transform:translateY(0) scale(1);opacity:1}
-  /* 盖子与缎带按盒体比例放大，掀盖角度更实 */
+  /* 横缎带按固定 px 给厚度（22~30px），不随 42vh 的盒高放大成一条宽腰带 */
+  .egg3-gift__box{
+    background:
+      linear-gradient(112deg, rgba(255,255,255,.22) 0 14%, rgba(255,255,255,0) 34%),
+      linear-gradient(to bottom,
+        transparent 0 calc(50% - 14px),
+        #a9762c calc(50% - 14px), #ffdf9b calc(50% - 6px), #e0ac50 50%,
+        #c08c38 calc(50% + 7px), #8f6020 calc(50% + 14px), transparent calc(50% + 14px)),
+      linear-gradient(90deg, rgba(255,205,120,.55) 0 2px, rgba(255,255,255,0) 2px),
+      linear-gradient(90deg, rgba(255,255,255,.055) 0 14%, rgba(0,0,0,0) 42%, rgba(0,0,0,.42) 100%),
+      linear-gradient(to bottom, rgba(255,255,255,.10), rgba(255,255,255,0) 16%),
+      linear-gradient(to bottom, #333b4e 0%, #222838 16%, #171c29 74%, #0b0e16 100%);
+  }
+  /* 盖板：顶面 + 前侧 14px 厚度边，沿棱一道暖金线 */
   .egg3-gift__box::before{
     left:-2%;right:-2%;top:-3.2%;height:7%;
     border-radius:10px;
+    background:
+      linear-gradient(to bottom, rgba(255,225,170,.34) 0 2px, rgba(255,255,255,0) 2px),
+      linear-gradient(to bottom, #3a4257 0%, #2b3244 62%, #171c28 calc(100% - 14px), #10141e calc(100% - 14px));
     box-shadow:0 10px 26px rgba(0,0,0,.48), inset 0 2px 0 rgba(255,255,255,.12),
                inset 0 0 0 1px rgba(240,192,96,.28);
   }
+  .egg3-gift__box::after{top:-3%;height:12%}   /* 盒口暖光跟着盖板走 */
   /* 掀盖：改绕中心转，只给很小角度 + 上抬。
      盒子放大后盖条近 790px，若沿用 left center + -30deg，右端会抬近 400px，
      变成一根斜长棍戳到感谢语（16:24 实拍踩过）；-7deg 仍是一根斜棍（16:28 实拍）。
@@ -346,17 +424,23 @@
   .egg3-gift__box::before{transform-origin:center bottom}
   .egg3-gift.is-open .egg3-gift__box::before{
     transform:translateY(-18px) rotate(-4deg);
-    opacity:.82;
+    opacity:.94;
   }
   .egg3-gift__ribbon{
-    width:7%;top:-3.2%;bottom:0;
-    background:linear-gradient(to bottom, rgba(255,215,140,.96), rgba(240,192,96,.9) 48%, rgba(206,150,58,.8));
-    box-shadow:inset -2px 0 6px rgba(90,60,20,.28), 0 0 16px rgba(240,192,96,.14);
+    width:min(3.6vh,30px);top:-3.2%;bottom:0;
   }
+  /* 蝴蝶结落在盒盖右端的露出区：纸条居中会盖住盒盖中段，
+     把结锚到右缘外侧才看得见"这是礼物"。两环 + 中间结的立体渐变沿用基础段。
+     数值：2560 盒半宽 410 / 纸条半宽 280 / 结中心 +344 宽 120 → 284~404 全在纸外；
+           1366 盒半宽 261 / 纸条半宽 184 / 结中心 +222 宽 69 → 187~256 全在纸外。 */
   .egg3-gift__ribbon::after{
-    left:50%;top:-2.2vh;width:min(11vh,150px);height:min(4.4vh,60px);
+    left:calc(50% + min(29vh, 344px));top:min(.5vh,6px);
+    width:min(9vh,120px);height:min(4.4vh,60px);
     transform:translateX(-50%);
-    background:radial-gradient(ellipse at 50% 50%, rgba(255,215,140,.92), rgba(240,192,96,.18) 62%, rgba(240,192,96,0) 76%);
+  }
+  .egg3-gift__ribbon::before{
+    left:calc(50% + min(29vh, 344px));top:min(3vh,42px);
+    width:min(6vh,86px);height:min(3vh,42px);
   }
 
   /* 回去固定在右下角安全区：它原本在 .egg3-stage 内，absolute 的 right 是相对
@@ -364,4 +448,77 @@
      改 fixed（.egg3-page 有 transform，会作 containing block，等价于相对整屏），
      距视口右/下各 32px。 */
   .egg3-exit{position:fixed;left:auto;top:auto;right:32px;bottom:32px}
+}
+
+/* ==========================================================================
+   【W2 · 2027-01-01 WorkBuddy】手机横屏 844×390 礼物组比例
+   【H·二轮四】明确要求改这一档：纸条 286 宽把 118 宽的盒口整个盖住，
+   像"一张纸压在柜子上"；改为纸条 ≤ 盒宽 88%、礼盒占屏高 34~40%、
+   纸条从盒口以下抽出并自带滚动。
+   ★ 感谢语 / 取景块 / 回去 / .egg3-stage 一律不碰，位置保持基线。
+   ========================================================================== */
+@media (min-width:821px) and (max-width:1199px) and (orientation:landscape) and (max-height:500px){
+  /* 礼盒：37vh ≈ 144px，宽 240px；纸条 206px = 盒宽 86% */
+  .egg3-gift__box{
+    width:240px;height:37vh;margin-left:-120px;bottom:26px;
+    z-index:2;   /* 盒口/盖板/蝴蝶结咬住纸条底边，读作"纸插在盒里" */
+    background:
+      linear-gradient(112deg, rgba(255,255,255,.22) 0 14%, rgba(255,255,255,0) 34%),
+      linear-gradient(to bottom,
+        transparent 0 calc(50% - 11px),
+        #a9762c calc(50% - 11px), #ffdf9b calc(50% - 5px), #e0ac50 50%,
+        #c08c38 calc(50% + 6px), #8f6020 calc(50% + 11px), transparent calc(50% + 11px)),
+      linear-gradient(90deg, rgba(255,205,120,.55) 0 1px, rgba(255,255,255,0) 1px),
+      linear-gradient(90deg, rgba(255,255,255,.055) 0 14%, rgba(0,0,0,0) 42%, rgba(0,0,0,.42) 100%),
+      linear-gradient(to bottom, rgba(255,255,255,.10), rgba(255,255,255,0) 16%),
+      linear-gradient(to bottom, #333b4e 0%, #222838 16%, #171c29 74%, #0b0e16 100%);
+  }
+  /* 盖板贴着盒口、只小角度后掀；蝴蝶结下移到横缎带交叉处。
+     ★ 关键：盖板/蝴蝶结都落在纸条底部 padding 区内，滚到底时
+       「甜甜的笑容。」和署名不会被斜盖条压住（H·三轮验收）。 */
+  .egg3-gift__box::before{left:-8px;right:-8px;top:2px;height:20px}
+  .egg3-gift__box::after{top:0;height:16%}
+  .egg3-gift.is-open .egg3-gift__box::before{transform:rotate(-6deg)}
+  .egg3-gift__ribbon{width:22px;top:2px}
+  .egg3-gift__ribbon::after{width:84px;height:34px;top:26px}
+  .egg3-gift__ribbon::before{width:48px;height:28px;top:56px}
+
+  /* 纸条：底边落在盒口以下 30px，顶部给感谢语留 90px，超高就在纸条内部滚 */
+  .egg3-card{
+    width:206px;margin-left:-103px;z-index:1;
+    bottom:calc(37vh - 4px);
+    max-height:calc(63vh - 104px);   /* 感谢语底 79.5px，纸条顶留到 90px 不压字 */
+    overflow-y:auto;overscroll-behavior:contain;
+    /* 底部留 40px：滚到底时署名不会被盒口的盖板/蝴蝶结压住 */
+    padding:16px 16px 40px 30px;
+    border-radius:4px 7px 4px 4px;
+    background:
+      linear-gradient(to right, rgba(0,0,0,0) 0 20px, rgba(200,86,86,.20) 20px 21px, rgba(0,0,0,0) 21px),
+      repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 23px, rgba(74,66,56,.085) 23px 24px),
+      linear-gradient(162deg,#fdfbf4 0%,#f8f3e8 52%,#f4eede 100%);
+    background-position:0 0, 0 39px, 0 0;
+    background-attachment:local, local, scroll;
+    box-shadow:0 14px 32px rgba(0,0,0,.5), 0 3px 8px rgba(0,0,0,.26),
+               inset 0 1px 0 rgba(255,255,255,.72), inset 0 0 0 1px rgba(120,96,64,.07);
+    opacity:1;
+    transform:translateY(14px);
+    clip-path:inset(100% 0 0 0);     /* 起点在盒口以下，从盒缝里长出来 */
+    transition:clip-path .58s cubic-bezier(.22,.7,.3,1), transform .58s cubic-bezier(.22,.7,.3,1);
+  }
+  .egg3-card.is-show{
+    clip-path:inset(0 0 0 0);
+    transform:translateY(0);
+    opacity:1;pointer-events:auto;
+  }
+  .egg3-card::-webkit-scrollbar{width:6px}
+  .egg3-card::-webkit-scrollbar-track{background:rgba(120,96,64,.07)}
+  .egg3-card::-webkit-scrollbar-thumb{background:rgba(176,136,74,.78);border-radius:6px}
+  .egg3-card::before{left:20px;top:10px;bottom:10px;background:rgba(200,86,86,.22)}
+  .egg3-card::after{
+    content:"";position:absolute;right:0;bottom:0;width:24px;height:24px;pointer-events:none;
+    background:linear-gradient(315deg, rgba(90,70,44,.14), rgba(90,70,44,0) 62%);
+    border-radius:0 0 7px 0;
+  }
+  .egg3-card__text{font-size:12px;line-height:24px}   /* 行高 = 横格间距 24px */
+  .egg3-card__sign{font-size:10.5px;margin-top:12px;color:rgba(74,66,56,.6);text-align:right}
 }

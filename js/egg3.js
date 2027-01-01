@@ -45,12 +45,30 @@
     open: false,
     frameLoaded: false,   // iframe 的 load 事件到过没
     giftTimer: 0,
-    cardTimer: 0
+    cardTimer: 0,
+    lastSaved: 0          // v28：最近处理过的那张照片的时间戳（防两条路重复弹盒）
   };
 
   /* 礼物盒什么时候出来：相纸出来之后留一拍，
      让人先看清自己那张拍立得，再让盒子从底下顶上来。太急会像广告弹窗。 */
   var GIFT_DELAY = 1100;
+
+  /* v28：iframe 地址也带版本号。
+     index.html 自己的引用加了 ?v 之后，**iframe 里那套文件还是可能被缓存**——
+     因为 iframe 的 src 是 "./heart.html" 没版本号，浏览器就当它没变，
+     里面再引用的 js/heart_ui.js 也跟着走旧缓存。
+     曾经踩过：手机上 heart_ui.js 还是 v24 之前的版本，拍完照根本不发消息，
+     礼物盒自然永远不弹，而电脑端因为缓存不同看着一切正常。 */
+  var VER = "28";
+  var HEART_SRC = "./heart.html?v=" + VER;
+
+  /* v28：同源轮询兜底（比 postMessage 硬）。
+     父页和 iframe 在 GitHub Pages 上同源，可以直接读里面的全局变量。
+     heart_ui.js 存下照片时会置 window.__HEART_SAVED = 时间戳；
+     这里每 800ms 瞄一眼，只要看见了就照常弹盒子。
+     这样即使某些浏览器把 iframe 的 postMessage 吞了（iOS 上真出现过），
+     流程也不会卡死在一张存好的照片上。 */
+  var GUARD_MS = 800;
   /* 音频起来之后，纸等多久升出来。音频 3 秒左右时，纸在它讲到一半时开始升，
      观感比"音频放完才动"更连贯；太短则两句挤在一起。 */
   var CARD_DELAY = 900;
@@ -76,7 +94,7 @@
   /* ---- iframe：懒设 src + 载好后通知里面起相机 ---------------------------- */
   function bootFrame() {
     if (!FRAME) return;
-    var src = FRAME.getAttribute("data-src") || "./heart.html";
+    var src = FRAME.getAttribute("data-src") || HEART_SRC;
     if (!FRAME.getAttribute("src")) {
       FRAME.setAttribute("src", src);
       emit(); // 状态里 frameLoading 的心跳由页面自己看 Network，这里只是把状态推一次
@@ -93,6 +111,37 @@
   }
 
   /* ---- 礼物盒 ------------------------------------------------------------- */
+  /* 相纸已经出来了，安排礼物盒上场。
+     两条路（postMessage / 轮询兜底）都会走到这里，所以必须幂等：
+     盒子已经在场就不重复排期，否则两次定时器叠着弹，观感是抖一下。 */
+  function armGift(delay) {
+    if (!GIFT) return;
+    if (GIFT.classList.contains("is-show")) return;
+    clearTimeout(st.giftTimer);
+    st.giftTimer = setTimeout(showGift, typeof delay === "number" ? delay : GIFT_DELAY);
+  }
+
+  /* v28 轮询兜底：见文件头 VER / GUARD_MS 那段说明。
+     读的是 iframe 里的 window.__HEART_SAVED（时间戳），同源可直接取。
+     只在第三页开着时工作，失败一律静默 —— 它只是保险，不能自己变成故障源。 */
+  var guardTimer = 0;
+  function startGuard() {
+    if (guardTimer) return;
+    guardTimer = setInterval(function () {
+      if (!st.open || !FRAME) return;
+      var w;
+      try { w = FRAME.contentWindow; } catch (e) { return; }
+      if (!w) return;
+      var saved = 0;
+      try { saved = w.__HEART_SAVED || 0; } catch (e) { return; }
+      if (!saved || saved === st.lastSaved) return;
+      st.lastSaved = saved;
+      /* 轮询本身已经晚了几百毫秒，这时候不必再等满 GIFT_DELAY，
+         只留一点点缓冲让相纸的升起动画走完。 */
+      armGift(420);
+    }, GUARD_MS);
+  }
+
   function showGift() {
     if (!GIFT) return;
     st.busy = false;
@@ -193,14 +242,17 @@
 
     if (d.type === "heart:saved") {
       /* 相纸真的出来了。留一拍再让礼物盒上来 —— 让人先看清自己那张。 */
-      clearTimeout(st.giftTimer);
-      st.giftTimer = setTimeout(showGift, GIFT_DELAY);
+      /* v28：顺手记下这张的时间戳，让轮询兜底知道"这条已经处理过了"，
+         免得同一张照片被弹两次盒子。 */
+      st.lastSaved = d.at || Date.now();
+      armGift();
 
     } else if (d.type === "heart:retry") {
       /* 里面点了「再来一张」：礼物盒收回去，回到 beating。
          业主没要求"再拍一次不给礼物"，但盒子一直杵在取景窗边上会挡手。 */
       clearTimeout(st.giftTimer);
       clearTimeout(st.cardTimer);
+      st.lastSaved = 0;            /* v28：重拍就是新的一张，兜底要能再触发 */
       if (GIFT) {
         GIFT.classList.remove("is-show", "is-open");
         GIFT.setAttribute("aria-hidden", "true");
@@ -234,7 +286,7 @@
     /* src 不写死在 HTML 里（见文件头决定 1），这里把真地址放在 data-src 上等懒设。
        如果 HTML 那边已经写了 src（有人图省事改了），就尊重它，不再重复设。 */
     if (FRAME && !FRAME.getAttribute("data-src")) {
-      FRAME.setAttribute("data-src", FRAME.getAttribute("src") || "./heart.html");
+      FRAME.setAttribute("data-src", FRAME.getAttribute("src") || HEART_SRC);
       if (!FRAME.getAttribute("src")) { /* 保持空 */ }
     }
 
@@ -268,6 +320,10 @@
     }
 
     global.addEventListener("message", onMessage);
+
+    /* v28：轮询兜底一起点上。它自己会因为 st.open 为 false 空转，开销可以忽略；
+       比起"进了第三页才起定时器"，这样少一处容易忘的状态。 */
+    startGuard();
 
     /* 冷启动时 preload() 可能比 DOM 解析更早被调用（core.js 首屏空闲就喊了），
        那时 fetch 不依赖 DOM，其实不用补；这里只保证 DOM 一好就把预载踢起来。 */
