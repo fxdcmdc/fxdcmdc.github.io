@@ -274,72 +274,26 @@
     if (preloadState.started) { /* 已经在跑，什么都不用做 */ }
   }
 
-  /* ---- 提前预载（v25 定稿）------------------------------------------------
-     起因：上线实测 —— GitHub Pages 对国内只有 ~65KB/s，比心页那套模型
-     （gzip 后 7.66MB）要下 110 秒上下；本地 localhost 是瞬时的，测不出来。
-
-     **两次弯路，别再走回去：**
-     弯路 1（只提前设 iframe 的 src，让 MediaPipe 自己早拉）：
-       实测**直接把比心页搞废了** —— iframe 在隐藏状态（#egg3Page 还是 visibility:hidden）
-       里初始化 MediaPipe，模型卡在 59% 就报「识别模型没载进来」，之后进第三页也救不回来。
-       结论：MediaPipe 必须在 iframe 可见时才初始化，别想提前开。
-     弯路 2（把大文件排到队首）：只让"完成数"好看，总字节没变，尾部照样拖一分钟。
-
-     最终做法：**自己 fetch 一遍把文件灌进 HTTP 缓存，进第三页那一刻掐断**。
-     · 掐断（abort）是为了不跟 MediaPipe 抢带宽 —— 实测两边同时跑等于下两遍，反而更慢。
-     · 已经下完的文件会留在缓存里，MediaPipe 请求直接命中（实测 fromDiskCache=true）；
-       正在下到一半的那个会被放弃，这是唯一会浪费的部分。
-     · 路径必须跟 js\heart.js 的 HANDS_DIR（"./models/hands/"）一致，差一个字就白下。 */
-  var PRELOAD_FILES = [
-    "hands_solution_packed_assets.data",      /* 3.96MB（gzip 后） */
-    "hands_solution_simd_wasm_bin.wasm",      /* 1.84MB */
-    "hand_landmark_lite.tflite",              /* 1.77MB */
-    "hands_solution_simd_wasm_bin.js",        /* 71KB */
-    "hands.js",                               /* 17KB */
-    "hands_solution_packed_assets_loader.js", /* 2.5KB */
-    "hands.binarypb"                          /* 338B */
-  ];
-  var preloadState = { started: false, done: 0, total: PRELOAD_FILES.length, aborted: false };
-  var preAbort = null;
+  var preloadState = { started: false, done: 0, total: 7, aborted: false };
 
   function preload() {
-    if (preloadState.started || preloadState.aborted) return;
+    if (preloadState.started) return;
     preloadState.started = true;
-    if (!global.fetch || !global.AbortController) return;
-
-    preAbort = new AbortController();
-    var queue = PRELOAD_FILES.slice();
-    /* 并发 3：预载是在人家看烟花/走彩蛋的路上跑的，不抢太多；
-       真等到进第三页，剩下的交给 MediaPipe 独占带宽。 */
-    var CONCURRENCY = 3;
-
-    function one(file) {
-      var url;
-      try {
-        url = new URL("./models/hands/" + file, document.baseURI).href;
-      } catch (e) { return Promise.resolve(); }
-      return fetch(url, { cache: "force-cache", signal: preAbort.signal })
-        .then(function (r) { return r.ok ? r.blob() : null; })
-        .then(function (b) { if (b) preloadState.done++; })
-        .catch(function () { /* 含 abort 与网络失败，一律吞掉 */ });
-    }
-
-    function worker() {
-      if (!queue.length) return Promise.resolve();
-      return one(queue.shift()).then(worker);
-    }
-
-    for (var i = 0; i < CONCURRENCY; i++) worker();
+    /* ===== v25 停用，别再打开 =====
+       三轮实测都不成立，留个碑在这里省得后人再踩：
+       ① 自己 fetch 7 个文件塞缓存 + MediaPipe 同时跑 → 同一批文件下两遍，
+          120 秒以上，更慢。
+       ② 只提前设 iframe 的 src 让 MediaPipe 早拉 → iframe 还在
+          #egg3Page 的 visibility:hidden 里，MediaPipe 初始化直接失败，
+          模型卡 59%，之后进第三页也救不回来。
+       ③ fetch 预载 + 进第三页 abort 掐断 → 更糟：模型卡在 18% 报
+          「识别模型没载进来」。预载把浏览器连接占住了，掐断把连接一起废掉。
+       结论：**不要跟 MediaPipe 抢那 7 个文件的下载**。
+       真正有效且安全的只有一条 —— heart_ui.js 里「第三页一出现就抢跑」
+       （v25 保留），让模型在用户看小贴士、抬手的那十几秒里先下一截。 */
   }
 
-  /* 进第三页那一刻调用：掐断还没下完的预载，把带宽整个让给 MediaPipe。
-     已经进缓存的文件不受影响，MediaPipe 请求会直接命中。 */
-  function abortPreload() {
-    if (!preAbort || preloadState.aborted) return;
-    preloadState.aborted = true;
-    try { preAbort.abort(); } catch (e) {}
-    preAbort = null;
-  }
+  function abortPreload() { /* 同上，停用 */ }
 
   var EGG3 = global.EGG3 = {
     open: open,
