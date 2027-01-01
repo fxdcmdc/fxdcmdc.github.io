@@ -142,7 +142,12 @@
     radarHost.textContent = "";
     var s = svgEl("svg", {
       "class": "sum-radar__svg",
-      "viewBox": "-300 -300 600 600",
+      /* v34：viewBox 由 "-300 -300 600 600" 收紧到 "-230 -230 460 460"。
+         原来 600 里真正有内容的只有半径 0~202（尖角 158 + 标签外推到 196~202），
+         外侧 1/3 全是空气 —— 小屏容器又只有 150~230px，那圈空气直接把标签和
+         数字压成 5px。收紧后同样大小的容器里可用的绘图单位翻了一倍多。
+         尖角到边界仍留 (230-158)/230 ≈ 31% 余量（要求 ≥18%），照样扎得出去。 */
+      "viewBox": "-230 -230 460 460",
       "preserveAspectRatio": "xMidYMid meet",
       "width": "100%",
       "height": "100%",
@@ -268,7 +273,12 @@
       var cs = Math.cos(ang);
       var anchor = cs > 0.25 ? "start" : (cs < -0.25 ? "end" : "middle");
       var label = svgEl("text", {
-        "class": "sum-radar__label" + (l % 2 ? " is-aux" : ""),
+        /* v34：这里原来带 `l % 2 ? " is-aux" : ""`，配合
+           `.is-compact-label .is-aux{display:none}` 把小屏的 8 个轴标签砍成 4 个。
+           业主两次指正：「8 条都要能看见」「不要只剩上下左右」。
+           现在一个不藏，靠放宽 viewBox（600→460 收掉空白）+ 字号按容器反算，
+           让 8 个 2~3 字短标签在 230px 容器里照样读得清。 */
+        "class": "sum-radar__label",
         x: lp[0].toFixed(1), y: lp[1].toFixed(1),
         "text-anchor": anchor, "dominant-baseline": "central",
         "data-axis": String(l)
@@ -307,13 +317,16 @@
     /* 紧凑档按“屏幕像素”反算 SVG 字号：viewBox 宽 600，容器越小则用户单位
        要越大，否则 844×390 的 28vh 容器里 16 单位只剩约 3px。只放大仍显示的
        上下左右 4 个标签，桌面仍保持 16 单位。 */
+    /* 字号按「屏幕像素」反算：viewBox 宽 460，容器 pxW 越小，
+       一个用户单位占的像素就越少，所以字号单位要按 460/pxW 放大。
+       目标落在 10~17px：桌面 640px 容器 → 17px；手机 234px 容器 → 10.5px。
+       8 个标签现在全显示，这个下限必须守住，否则中间那几个会糊成一团。 */
     var labels = svg.querySelectorAll(".sum-radar__label");
     var pxW = svg.getBoundingClientRect().width || 0;
-    var wantPx = compact ? Math.max(11, Math.min(15, pxW * 0.045)) : 16;
+    if (!pxW) return;
+    var wantPx = Math.max(10, Math.min(17, pxW * 0.045));
     for (var i = 0; i < labels.length; i++) {
-      labels[i].style.fontSize = compact && pxW > 0
-        ? (wantPx * 600 / pxW).toFixed(2) + "px"
-        : "16px";
+      labels[i].style.fontSize = (wantPx * 460 / pxW).toFixed(2) + "px";
     }
   }
   function bindObservers() {

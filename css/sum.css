@@ -221,15 +221,20 @@
   .sum-sub{margin:1px 0 0;font-size:8.5px;line-height:1.1;letter-spacing:.14em}
   /* 【H·六轮】844×390 由"上下叠"改"左右并排"：左雷达垂直居中、右卡片流横拖。
      高度预算：页头 ≤44 + 主体 ≤210 + 总评 ≤40 + 底部按钮 28，390 装得下。 */
-  .sum-body{flex-direction:row;align-items:center;gap:14px;min-height:0;flex:0 0 auto;max-height:210px}
+  .sum-body{flex-direction:row;align-items:center;gap:14px;min-height:0;flex:0 0 auto;max-height:none}
   .sum-radar{
     flex:0 0 auto;align-self:center;margin-left:0;
-    width:max(150px,38vh);height:max(150px,38vh);max-height:none;aspect-ratio:auto;
-    /* 14% 内边距用 px 表达（≈21px/150px）：padding% 相对父宽算，会把容器撑爆、
-       把 svg 压成几十像素（18:34 实拍踩过）。svg 的 viewBox 另带 47% 余量，
-       两者叠加后尖角仍能扎穿外框，满足"溢出可见"。 */
-    padding:21px;
-    border-color:rgba(240,192,96,.08);
+    /* v34：原来 max(150px,38vh) 在 390 高的手机上只有 150px，
+       把 8 个轴标签挤成一片糊。业主两次说「六边形太小」「8 条都要看见」。
+       现在吃到 200~240px（844×390 → 234px），配合 js 收窄后的 viewBox 460，
+       内容实际可绘区约 206px，8 个 2~3 字标签落在 10px 以上，且仍不越出容器。 */
+    width:max(200px,min(240px,60vh));height:max(200px,min(240px,60vh));
+    max-height:none;aspect-ratio:auto;
+    padding:14px;
+    /* v34：放大到 234 之后，那圈 1px 淡金边框和底下的径向渐变会露出一个
+       完整的矩形轮廓，像个笼子把八边形关在里面。小屏直接撤掉，留网格底走。 */
+    border:0;
+    background:none;
   }
   /* 【H·五轮·补充】整块可拖动的滑动区：不缩字号、不压间距、不许裁第 8 条。
      基础段给桌面用的纵滚 / 高度上限 / mask 在这里全部撤掉。 */
@@ -281,7 +286,7 @@
 /* 极矮横屏（390 高）：只收间距，不再压雷达尺寸和总评字号/行数
    （H·六轮：844 雷达 max(150px,38vh) 与左右并排不许退回 22vh 上下叠） */
 @media (orientation:landscape) and (max-width:1199px) and (max-height:420px){
-  .sum-radar{width:max(150px,38vh);height:max(150px,38vh);padding:21px}
+  .sum-radar{width:max(196px,min(236px,60vh));height:max(196px,min(236px,60vh));padding:14px}
   .sum-head{margin-bottom:3px}
   .sum-title{font-size:16px}
   .sum-body{gap:10px}
@@ -293,7 +298,7 @@
 /* 【H·六轮】667×375 及更窄横屏：同档按比例缩一档
    雷达 max(132px,36vh)、卡片 250×124，仍是左右并排 + 横滑露 24px 边 */
 @media (orientation:landscape) and (max-width:820px) and (max-height:420px){
-  .sum-radar{width:max(132px,36vh);height:max(132px,36vh);padding:19px}
+  .sum-radar{width:max(180px,min(220px,58vh));height:max(180px,min(220px,58vh));padding:13px}
   .sum-list{height:132px}
   .sum-item{flex:0 0 250px;height:124px}
   .sum-body{gap:8px}
