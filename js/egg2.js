@@ -50,7 +50,7 @@
      变成「上滑 · 还有一份礼物」。点它或上滑 → EGG3.open() 让第三页在第二页
      上面淡入（不碰 #egg3Page 的 class）；等第三页自己的 opacity transitionend
      （520ms 兜底）后，第二页才摘 .on 在第三页底下淡出。
-     实测“先让第二页淡完再 open”会露出底下的主站首页约 0.2s（帧 f_033~f_042），
+     实测“先让第二页淡完再 open”会露出底下的主站首页约 0.2s（旧版转场逐帧），
      所以改成现在这个顺序；可见转场只有第三页的 .42s，第二页等它盖住后再在
      底下用 .28s 退完。若 iframe 冷载模型占住主线程，transitionend 会顺延，
      但第二页一直垫在第三页下面，不露底。
@@ -401,7 +401,7 @@
       st.busy = false;
       /* 这里故意不 emit：EGG2 的监听者是 egg.js，它看到"第二页关了"会把
          青蛙页那条上滑提示重新点亮，导致第三页淡入时背后透出提示。
-          等 EGG3 自己 open；用户从第三页回来时由 onEgg3Exit 再 emit。 */
+         等 EGG3 自己 open；用户从第三页回来时由 onEgg3Exit 再 emit。 */
       if (page && page.classList.contains("on")) {
         /* 只摘第二页的 .on；第三页的 class 由 EGG3 自己管。 */
         page.classList.remove("on");

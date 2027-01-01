@@ -250,6 +250,16 @@ function openEgg(origin){
   if (!openEl || !cv) return;
 
   fillFrogs();
+
+  /* 一进彩蛋第一页就偷偷下比心页的识别模型（见 js\egg3.js 的 preload 注释）。
+     延迟 800ms 再起，先让喷粉那一段把带宽和主线程占了，别跟开场动画抢。
+     预载失败不影响任何流程，所以整段裹 try。 */
+  (function kickPreload(){
+    var run = function () {
+      try { if (window.EGG3 && window.EGG3.preload) window.EGG3.preload(); } catch (e) {}
+    };
+    setTimeout(run, 800);
+  })();
   /* 原点：口令「进入」按钮的屏幕中心（core.js 传进来）；没传就按屏幕下半中间 */
   eggOrigin = origin && origin.x != null
     ? origin

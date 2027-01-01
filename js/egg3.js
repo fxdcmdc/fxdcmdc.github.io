@@ -267,10 +267,63 @@
     global.addEventListener("message", onMessage);
   }
 
+  /* ---- 提前预载（v25，2027-01-01 补）--------------------------------------
+     上线实测暴露的坑：GitHub Pages 对国内只有 ~72KB/s，
+     12.75MB 的识别模型要跑近 3 分钟才下得完；本地 localhost 是瞬时的，测不出来。
+     办法是访客一进彩蛋第一页，就在后台把这几个文件先灌进 HTTP 缓存，
+     等他走到第三页，MediaPipe 直接命中缓存，等待就藏在前面那段路上了。
+
+     三个要点，改之前先看：
+     1) 只把副本下进缓存，拿到 body 立刻丢掉，不常驻 JS 内存（手机吃不消）。
+     2) 并发 3。全并发会跟烟花动画抢带宽，纯串行又太慢，3 是折中。
+     3) 失败一律吞掉。预载是白送的加速，不能因为它报错连累彩蛋本身。
+     4) 路径必须跟 js\heart.js 的 HANDS_DIR（"./models/hands/"）一致，
+        差一个字符缓存就命不中，等于白下 12MB。 */
+  var PRELOAD_FILES = [
+    "hands.js",
+    "hands.binarypb",
+    "hand_landmark_lite.tflite",
+    "hands_solution_packed_assets.data",
+    "hands_solution_packed_assets_loader.js",
+    "hands_solution_simd_wasm_bin.js",
+    "hands_solution_simd_wasm_bin.wasm"
+  ];
+  var preloadState = { started: false, done: 0, total: PRELOAD_FILES.length };
+
+  function preload() {
+    if (preloadState.started) return;
+    preloadState.started = true;
+    if (!global.fetch || !global.URL) return;
+
+    var queue = PRELOAD_FILES.slice();
+    var CONCURRENCY = 3;
+
+    function one(file) {
+      var url;
+      try {
+        url = new URL("./models/hands/" + file, document.baseURI).href;
+      } catch (e) { return Promise.resolve(); }
+      return fetch(url, { cache: "force-cache" })
+        .then(function (r) { return r.ok ? r.blob() : null; })
+        .then(function (b) { if (b) preloadState.done++; })
+        .catch(function () { /* 吞掉：预载失败不影响比心页正常拉取 */ });
+    }
+
+    function worker() {
+      if (!queue.length) return Promise.resolve();
+      return one(queue.shift()).then(worker);
+    }
+
+    for (var i = 0; i < CONCURRENCY; i++) worker();
+  }
+
   var EGG3 = global.EGG3 = {
     open: open,
     close: close,
     isOpen: function () { return st.open; },
+    /* 给 js\egg.js 的 openEgg() 调：进彩蛋第一页就开始偷偷下模型 */
+    preload: preload,
+    preloadState: preloadState,
     /* 供 egg2.js 挂自己的状态回调 */
     onState: null,
     /* 供 egg2.js 知道「用户按了回去」，它决定要不要把第二页接回来 */
