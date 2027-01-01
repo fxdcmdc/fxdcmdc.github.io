@@ -384,8 +384,18 @@ function closePanel(){
   gearBtn.setAttribute("aria-expanded", "false");
 }
 
+/* v25：点了齿轮就说明这人要去彩蛋了，这时候就把比心页的识别模型偷偷拉起来。
+   为什么提前到这一步而不是等进彩蛋：口令要打 10 个字，加上喷粉和青蛙页那段，
+   足足能多抢 15~20 秒下载时间；等走到第三页，模型基本已经在缓存里了。
+   见 js\egg3.js 的 preload()。失败不影响任何流程。 */
+function kickModelPreload(){
+  try { if (window.EGG3 && window.EGG3.preload) window.EGG3.preload(); } catch (e) {}
+}
+
 gearBtn.addEventListener("click", () => {
-  panel.classList.contains("open") ? closePanel() : openPanel();
+  if (panel.classList.contains("open")) { closePanel(); return; }
+  openPanel();
+  kickModelPreload();
 });
 $("panelClose").addEventListener("click", closePanel);
 

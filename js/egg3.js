@@ -280,14 +280,19 @@
      3) 失败一律吞掉。预载是白送的加速，不能因为它报错连累彩蛋本身。
      4) 路径必须跟 js\heart.js 的 HANDS_DIR（"./models/hands/"）一致，
         差一个字符缓存就命不中，等于白下 12MB。 */
+  /* 顺序是**大的在前**，不是按 MediaPipe 的加载顺序。
+     踩过的坑：按 hands.js→...→wasm 那种自然顺序排，wasm(1.84MB) 和 data(3.96MB)
+     被排到队尾，等前面几个小文件下完才轮到它，尾部单独拖一分钟；
+     实测 25 秒走完流程时预载只完成 5/7，访客还得再干等 75 秒。
+     改成大的先开，尾巴就不会只剩一个大文件在跑。 */
   var PRELOAD_FILES = [
-    "hands.js",
-    "hands.binarypb",
-    "hand_landmark_lite.tflite",
-    "hands_solution_packed_assets.data",
-    "hands_solution_packed_assets_loader.js",
-    "hands_solution_simd_wasm_bin.js",
-    "hands_solution_simd_wasm_bin.wasm"
+    "hands_solution_packed_assets.data",      /* 3.96MB（gzip 后） */
+    "hands_solution_simd_wasm_bin.wasm",      /* 1.84MB */
+    "hand_landmark_lite.tflite",              /* 1.77MB */
+    "hands_solution_simd_wasm_bin.js",        /* 71KB */
+    "hands.js",                               /* 17KB */
+    "hands_solution_packed_assets_loader.js", /* 2.5KB */
+    "hands.binarypb"                          /* 338B */
   ];
   var preloadState = { started: false, done: 0, total: PRELOAD_FILES.length };
 
