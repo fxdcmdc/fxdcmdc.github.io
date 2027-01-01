@@ -397,6 +397,24 @@ gearBtn.addEventListener("click", () => {
   openPanel();
   kickModelPreload();
 });
+
+/* v25：首屏 load 完、空闲 5 秒后就开始在后台拉比心页的识别模型。
+   为什么不等点齿轮才拉：GitHub Pages 对国内只有 ~65KB/s，
+   7.66MB（gzip 后）要下 110 秒上下；只靠「点齿轮 → 第三页」那 40 秒根本下不完，
+   线上实测点开相机后还要干等 75 秒。放到这里，等于把访客看烟花的时间也用上。
+   三条保护：
+     · load 之后再等 5 秒，绝不跟首屏烟花抢带宽；
+     · 省流量模式（saveData）直接跳过；
+     · 预载本身失败是静默的，不影响任何流程。 */
+(function kickModelPreloadOnIdle(){
+  try {
+    var conn = navigator.connection;
+    if (conn && conn.saveData) return;
+    var run = function () { setTimeout(kickModelPreload, 5000); };
+    if (document.readyState === "complete") run();
+    else window.addEventListener("load", run);
+  } catch (e) {}
+})();
 $("panelClose").addEventListener("click", closePanel);
 
 /* v17：面板里「换一个」按钮随身份门删了，这里不再有 switchWho */

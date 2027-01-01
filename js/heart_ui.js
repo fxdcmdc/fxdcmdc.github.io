@@ -357,11 +357,15 @@
      这里不用 catch 报错，用户点「开相机」时 start() 会正常加载并报错。 */
   (function schedulePreload() {
     if (state.block) return;
-    if (EMBED) return;                 /* v24：被嵌在第三页里时不抢跑，等父页发 boot */
     var conn = navigator.connection;
     if (conn && conn.saveData) return;
     if (!window.HEART || typeof window.HEART.preload !== "function") return;
     var kick = function () { try { window.HEART.preload(); } catch (e) {} };
+    /* v25 改：被嵌在第三页里也要抢跑，只是**只预载模型，不开相机**
+       （相机权限框仍然由父页的 boot 消息触发，不会一进页就弹）。
+       原来的 v24 是 EMBED 直接 return，等于把整段下载全压到用户点「开相机」之后，
+       线上实测要干等 75 秒。第三页一出现就开始拉，人看小贴士、抬手那十几秒全用上了。 */
+    if (EMBED) { setTimeout(kick, 400); return; }
     if (typeof window.requestIdleCallback === "function") {
       window.requestIdleCallback(kick, { timeout: 2500 });
     } else {
