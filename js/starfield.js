@@ -114,10 +114,73 @@
     }
   }
 
-  /* ---------- 本地存档 ---------- */
+  /* ---------- v34：天上本来就有的那几颗星（业主让造的评论） ----------
+     业主原话：「那个星星点灯最后一页，你去帮我造点评论出来，幽默有趣，祝福多样化一点。」
+
+     这里放 20 句，全都 ≤30 字（跟输入框上限一致，读起来不会撑爆卡片）。
+     覆盖：健康 / 学业 / 恋爱 / 家里 / 朋友 / 跟自己和解，不全是「新年快乐」那种空话。
+
+     u / v 是 0~1 的归一坐标，**不是**最终屏幕位置 —— 真正的 nx/ny 要等
+     seedPreset() 里按当前是横屏还是竖屏再映射：横屏星区只在左半屏（0~0.52），
+     竖屏铺满整屏上半部。写死像素的话换个屏就跑偏了。 */
+  var PRESET = [
+    { u: 0.08, v: 0.14, t: "新年愿望：早睡。第一天就失效了。" },
+    { u: 0.22, v: 0.06, t: "祝你钱包鼓、体重轻、老板好、Wi-Fi 快。" },
+    { u: 0.14, v: 0.34, t: "二〇二七，请对我温柔一点，就一点。" },
+    { u: 0.31, v: 0.22, t: "今年一定要脱单。……先脱个困吧。" },
+    { u: 0.44, v: 0.10, t: "祝我们都能在深夜十二点前睡着。" },
+    { u: 0.38, v: 0.40, t: "考的全会，蒙的全对，交卷那一刻心跳刚好。" },
+    { u: 0.52, v: 0.26, t: "愿你爱的人爱你，你烦的人堵在路上。" },
+    { u: 0.60, v: 0.08, t: "新年 flag：不再立 flag。" },
+    { u: 0.66, v: 0.30, t: "祝你像烟花，最重要的是敢炸。" },
+    { u: 0.72, v: 0.16, t: "希望我妈今年多问一句「钱够不够」。" },
+    { u: 0.80, v: 0.36, t: "身体健康，这个最重要，其余都是附赠的。" },
+    { u: 0.88, v: 0.12, t: "祝你的努力都有人看见，包括你自己。" },
+    { u: 0.94, v: 0.28, t: "愿快递永远当天到，愿外卖从来不洒。" },
+    { u: 0.28, v: 0.52, t: "新年第一杯奶茶，记得加珍珠。" },
+    { u: 0.46, v: 0.58, t: "祝你被爱的人围成一圈，一个都不缺。" },
+    { u: 0.62, v: 0.50, t: "别怕，二〇二六那么难你都过来了。" },
+    { u: 0.76, v: 0.62, t: "愿你每一句「算了」都有体面的退路。" },
+    { u: 0.18, v: 0.66, t: "祝你笑起来还是那个样子，没被生活磨掉。" },
+    { u: 0.54, v: 0.70, t: "今年少哭两次，多笑三次，就够本了。" },
+    { u: 0.86, v: 0.56, t: "愿你身边永远有人接住你那句「我没事」。" }
+  ];
+  var presetDone = false;
+
+  /* 把这些星挂上去。只挂一次；它们**不进 localStorage**（见 save()），
+     也不占业主自己那 40 颗的名额（见 finishRise / submit 里的计数）。 */
+  function seedPreset() {
+    if (presetDone) return;
+    presetDone = true;
+    var land = isLand();
+    var base = Date.now() - 20 * 3600 * 1000;   /* 假装是这一晚陆续有人点的 */
+    for (var i = 0; i < PRESET.length; i++) {
+      var p = PRESET[i];
+      mine.push({
+        nx: land ? 0.04 + p.u * 0.46 : 0.05 + p.u * 0.90,
+        ny: land ? 0.10 + p.v * 0.66 : 0.05 + p.v * 0.36,
+        ph: Math.random() * 6.2832,
+        text: p.t.slice(0, 30),
+        ts: base + i * 41 * 60 * 1000,
+        preset: true
+      });
+    }
+  }
+
+  /* 只数「自己点的」，preset 不算进上限 */
+  function myCount() {
+    var n = 0;
+    for (var i = 0; i < mine.length; i++) if (!mine[i].preset) n++;
+    return n;
+  }
+
+
   function save() {
     try {
-      var out = mine.map(function (s) {
+      /* v34：只存自己点的。preset 那 20 句是代码里带的，
+         写进 localStorage 反而会让下次进站变成"40 颗里塞满别人"、
+         还挤掉用户真正点的那几颗。 */
+      var out = mine.filter(function (s) { return !s.preset; }).map(function (s) {
         return { nx: s.nx, ny: s.ny, text: s.text, ts: s.ts };
       });
       localStorage.setItem(KEY, JSON.stringify(out));
@@ -130,7 +193,9 @@
       if (!raw) return;
       var arr = JSON.parse(raw);
       if (!arr || !arr.length) return;
-      mine = arr.slice(-MAX_MY).filter(function (s) {
+      /* v34：必须 concat 而不是赋值 —— 赋值会把 seedPreset 刚挂上的那 20 句冲掉，
+         进站就只剩自己以前点的几颗，页面冷冷清清。 */
+      mine = mine.concat(arr.slice(-MAX_MY).filter(function (s) {
         return s && typeof s.text === "string" && s.text;
       }).map(function (s) {
         return {
@@ -140,7 +205,7 @@
           text: String(s.text).slice(0, 30),
           ts: Number(s.ts) || Date.now()
         };
-      });
+      }));
       if (mine.length) {
         tip.textContent = "天上已经有 " + mine.length + " 句了。再写一句？";
         tip.classList.add("hot");
@@ -231,7 +296,12 @@
       text: r.text,
       ts: r.ts
     });
-    if (mine.length > MAX_MY) mine.shift();
+    /* v34：上限只算自己点的，preset 那 20 句不算名额 */
+    if (myCount() > MAX_MY) {
+      for (var q = 0; q < mine.length; q++) {
+        if (!mine[q].preset) { mine.splice(q, 1); break; }
+      }
+    }
     save();
     btn.disabled = false;
     chosen = -1;
@@ -278,6 +348,7 @@
       size();
       makeGlow();
       seedBg();
+      seedPreset();
       load();
       seeded = true;
     } else {
@@ -311,7 +382,7 @@
     /* 兜底：万一 setPage(3) 的钩子没跑到（切换太快、某些浏览器顺序怪），
        这里先自己初始化一次，否则 W/H 还是初始的 1，星会被算到屏幕外。 */
     if (!seeded) window.starEnter();
-    if (mine.length >= MAX_MY) {
+    if (myCount() >= MAX_MY) {
       tip.textContent = "天上已经很满了，先看看别人留的。";
       return;
     }

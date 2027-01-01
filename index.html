@@ -29,8 +29,29 @@
 <link rel="stylesheet" href="./css/preview.css?v=32">
 <!-- 管理员照片墙（v31）：长相归 WorkBuddy -->
 <link rel="stylesheet" href="./css/admin.css?v=32">
+<!-- 进站开场进度条（v34）：豆包新文件，只有 #bootMask 一个块 -->
+<link rel="stylesheet" href="./css/boot.css?v=34">
 </head>
 <body>
+
+<!-- ===== 进站开场（v34）=====
+     业主要求：一点开网页就在后台预载手部模型，同时给一条小进度条垫场。
+     进度条是真的一半 + 仪式一半（详见 js\boot.js 头部说明），最长 7 秒必放行。
+     它在 DOM 最前面，z-index 6000 压住一切，走完会自己从 DOM 里摘掉。 -->
+<div class="boot" id="bootMask" role="status" aria-live="polite" aria-label="正在准备">
+  <div class="boot__inner">
+    <p class="boot__kicker">二〇二七</p>
+    <div class="boot__bar"><i class="boot__fill" id="bootFill"></i></div>
+    <div class="boot__row">
+      <p class="boot__label" id="bootLabel">正在点灯</p>
+      <p class="boot__pct" id="bootPct">0%</p>
+    </div>
+  </div>
+</div>
+<!-- v34：这段紧跟在遮罩后面加载 —— 放到页尾的话，加载慢时人先看到的是
+     一个静止的 0%，观感像卡住。放这里第一帧就能开始走。
+     EGG3 那时还没定义，脚本自己会一直等它挂上再踢预载（最多 8 秒）。 -->
+<script src="./js/boot.js?v=34"></script>
 
 <!-- ===== 舞台 ===== -->
 <div class="stage" id="stage" aria-hidden="true">
@@ -592,7 +613,7 @@
 <script src="./js/fireworks.js?v=28"></script>
 <script src="./js/wand.js?v=28"></script>
 <!-- 第三页星空点灯：独立文件，加载顺序必须在 core.js 之后（要读 page 变量） -->
-<script src="./js/starfield.js?v=28"></script>
+<script src="./js/starfield.js?v=34"></script>
 <!-- 彩蛋开场（v17）：粉引擎（DeepSeek）+ 时间轴（豆包）。顺序不能反，egg.js 要用 window.POWDER -->
 <script src="./js/fx_powder.js?v=28"></script>
 <script src="./js/egg.js?v=28"></script>

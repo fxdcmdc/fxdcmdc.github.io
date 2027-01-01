@@ -1,0 +1,121 @@
+/* ============================================================
+   boot.css — 进站开场进度条（v34）
+   归属：豆包。只有 #bootMask 一个块，跟其他 css 完全不交叉。
+
+   业主 2027-01-01 的原话：
+     「只要我一点开这个网页，它就开始在后台预加载这个模型；
+       点开网页时先来个小小的进度条，拖延一点时间。」
+
+   所以它干两件事：
+     1) 一进站就把那 12MB 的手部模型踢下去（脚本里调 EGG3.preload()）
+     2) 用一个是真的在动的进度条把这段等待包装成仪式感
+   进度不是假的：一半来自真实预载进度，一半来自最短展示时长。
+   最长只等 7 秒，绝不把人卡在这儿。
+   ============================================================ */
+
+.boot{
+  position: fixed;
+  inset: 0;
+  /* 压在所有东西之上：身份门、烟花、齿轮、所有彩蛋层 */
+  z-index: 6000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(120% 90% at 50% 42%, rgba(30, 26, 20, .96), rgba(6, 6, 9, .995) 62%),
+    #06060a;
+  transition: opacity .62s ease, visibility .62s ease;
+  opacity: 1;
+  visibility: visible;
+}
+
+/* 退场：淡出 + 极轻的上浮，不做缩放，免得看着像"弹走" */
+.boot.is-done{
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.boot__inner{
+  width: min(78vw, 280px);
+  text-align: center;
+}
+
+/* 上面那行小字：二〇二七 */
+.boot__kicker{
+  margin: 0 0 14px;
+  font-size: 10.5px;
+  letter-spacing: .46em;
+  text-indent: .46em;
+  color: rgba(240, 200, 130, .62);
+}
+
+/* 进度条本体：一条 2px 的细线，填金色 */
+.boot__bar{
+  position: relative;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(255, 236, 200, .12);
+  overflow: hidden;
+}
+
+.boot__fill{
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(240, 192, 96, .55), #ffd98a);
+  box-shadow: 0 0 10px rgba(255, 205, 120, .55);
+  transition: width .22s ease-out;
+}
+
+/* 进度条头部那颗亮点，让它"活"起来 */
+.boot__fill::after{
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 50%;
+  background: #fff6dd;
+  box-shadow: 0 0 8px 2px rgba(255, 216, 140, .9);
+}
+
+.boot__row{
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 11px;
+}
+
+.boot__label{
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: .16em;
+  color: rgba(255, 238, 205, .52);
+}
+
+.boot__pct{
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: .08em;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 216, 150, .86);
+}
+
+/* 极窄屏 / 横屏矮屏：整体收一点，别在小屏上显得笨重 */
+@media (max-height: 380px){
+  .boot__inner{ width: min(62vw, 240px); }
+  .boot__kicker{ margin-bottom: 9px; font-size: 9.5px; }
+  .boot__row{ margin-top: 8px; }
+  .boot__label, .boot__pct{ font-size: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce){
+  .boot__fill{ transition: none; }
+  .boot{ transition: opacity .2s linear; }
+}
