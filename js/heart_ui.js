@@ -154,6 +154,7 @@
   }
 
   var loadingSince = 0;
+  var loadTrack = null; /* v40：按实测速率算剩余时间，别再甩一句固定的「2~4 分钟」糊人 */
 
   function render() {
     var s = state.last;
@@ -165,15 +166,32 @@
     else if (state.block) h = state.block;
     else h = (s && s.hint) ? { text: s.hint, kind: s.kind || "wait" } : composeHint(s);
 
-    /* v33：模型那 12MB 在国内直连要 3~4 分钟，光甩一个百分比，
-       人只会以为「点了没反应」。超过 6 秒还没好就把预期时间说出来。 */
+    /* v40：12MB 模型首次要下几分钟，光甩百分比人会以为卡死。
+       现在按「实测速率」算剩余分钟数，并说明下完会存在手机里、下次秒开。 */
     if (/载入识别模型/.test(h.text)) {
-      if (!loadingSince) loadingSince = Date.now();
-      if (Date.now() - loadingSince > 6000 && h.text.indexOf("首次") < 0) {
-        h = { text: h.text.replace(/…*\s*$/, "") + "…首次要等 2~4 分钟，下过一次以后就秒开", kind: h.kind };
+      if (!loadingSince) { loadingSince = Date.now(); loadTrack = null; }
+      var pm = h.text.match(/(\d+)%/);
+      var pct = pm ? Number(pm[1]) : -1;
+      if (pct >= 8 && pct < 100) {
+        if (!loadTrack || pct < loadTrack.p0) loadTrack = { p0: pct, t0: Date.now() };
+      }
+      if (Date.now() - loadingSince > 6000 && h.text.indexOf("还需") < 0) {
+        var extra = "…首次约 3~6 分钟，下完后存在手机里，下次秒开";
+        if (loadTrack && pct >= 12) {
+          var elapsedMs = Date.now() - loadTrack.t0;
+          var dp = pct - loadTrack.p0;
+          if (elapsedMs > 5000 && dp > 0) {
+            var eta = (100 - pct) * elapsedMs / dp / 1000;
+            var tail = eta < 25 ? "还需约 " + Math.max(3, Math.round(eta)) + " 秒"
+                     : "还需约 " + Math.max(1, Math.round(eta / 60)) + " 分钟";
+            extra = "…" + tail + "（下完后存在手机里，下次秒开）";
+          }
+        }
+        h = { text: h.text.replace(/…*\s*$/, "") + extra, kind: h.kind };
       }
     } else {
       loadingSince = 0;
+      loadTrack = null;
     }
 
     if (el.hintText.textContent !== h.text) el.hintText.textContent = h.text;

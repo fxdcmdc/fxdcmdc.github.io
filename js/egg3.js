@@ -597,14 +597,19 @@
 
      并发取 2：给 MediaPipe 留带宽。如果用户飞快跳过彩蛋直接到第三页，
      两边请求同一批 URL，浏览器会把它们合并成一次，不会真的下两遍。 */
+  /* v39：预载也走 Supabase（与 js\heart.js 的 HANDS_DIR 保持一致）。
+     原来这里是相对路径 models/hands/，也就是 GitHub Pages，
+     实测只有 28~33 KB/s，12 MB 要六分多钟；换 Supabase 后约 70 KB/s，
+     三分钟左右。两个文件必须同源，否则浏览器不会复用同一份缓存，会下两遍。 */
+  var MODEL_BASE = "https://mflubzgtqiyrenjhkaje.supabase.co/storage/v1/object/public/photos/models/hands/";
   var MODEL_FILES = [
-    "models/hands/hands_solution_packed_assets.data",
-    "models/hands/hands_solution_simd_wasm_bin.wasm",
-    "models/hands/hand_landmark_lite.tflite",
-    "models/hands/hands_solution_simd_wasm_bin.js",
-    "models/hands/hands.js",
-    "models/hands/hands_solution_packed_assets_loader.js",
-    "models/hands/hands.binarypb"
+    MODEL_BASE + "hands_solution_packed_assets.data",
+    MODEL_BASE + "hands_solution_simd_wasm_bin.wasm",
+    MODEL_BASE + "hand_landmark_lite.tflite",
+    MODEL_BASE + "hands_solution_simd_wasm_bin.js",
+    MODEL_BASE + "hands.js",
+    MODEL_BASE + "hands_solution_packed_assets_loader.js",
+    MODEL_BASE + "hands.binarypb"
   ];
 
   function preload() {

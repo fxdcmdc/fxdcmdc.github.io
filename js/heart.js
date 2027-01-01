@@ -27,7 +27,17 @@
 (function () {
   "use strict";
 
-  var HANDS_DIR = "./models/hands/";
+  /* v39：模型改从 Supabase Storage 取。
+     实测（2027-01-01 23:5x，本机联通环境）：
+       GitHub Pages        28~33 KB/s  →  12.16 MB 要 6~7 分钟
+       jsDelivr / fastly   34 KB/s（cdn.jsdelivr.net 与 raw 全部连不上）
+       国内 GitHub 代理     0.6~8.3 KB/s，更差
+       Supabase Storage    70 KB/s    →  12.16 MB 约 3 分钟
+     Supabase 是唯一免实名、又已经配好的后端，所以模型放它上面。
+     桶是 public，实测响应头 Access-Control-Allow-Origin: * 、wasm 的
+     Content-Type 是 application/webassembly 该有的 application/wasm，跨域能用。
+     assetUrl() 原本就认绝对 URL，所以只改这一个常量即可。 */
+  var HANDS_DIR = "https://mflubzgtqiyrenjhkaje.supabase.co/storage/v1/object/public/photos/models/hands/";
 
   /* 本地模型清单（字节）。只用于给用户报加载百分比，不参与识别。 */
   var ASSET_BYTES = {
