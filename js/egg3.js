@@ -155,6 +155,9 @@
     }
     if (AUDIO) { try { AUDIO.pause(); } catch (e) {} }
 
+    /* 先把还没下完的预载掐掉，把带宽整个让给 MediaPipe，再建 iframe。
+       反过来的话 MediaPipe 刚起步就被预载抢着，等于白掐。 */
+    abortPreload();
     bootFrame();
     /* iframe 已经载过（第二次进页）就直接叫它复位 + 起相机；
        第一次的这份消息会丢在 load 之前，靠 onload 里的那一份兜住。 */
@@ -267,42 +270,76 @@
     global.addEventListener("message", onMessage);
 
     /* 冷启动时 preload() 可能比 DOM 解析更早被调用（core.js 首屏空闲就喊了），
-       那时 FRAME 还是 null，先记一笔 pending，这里补上。 */
-    if (warmState.pending) preload();
+       那时 fetch 不依赖 DOM，其实不用补；这里只保证 DOM 一好就把预载踢起来。 */
+    if (preloadState.started) { /* 已经在跑，什么都不用做 */ }
   }
 
-  /* ---- 提前预热（v25 定稿，2027-01-01）------------------------------------
-     起因：上线实测暴露 —— GitHub Pages 对国内只有 ~65KB/s，
-     比心页那套识别模型（gzip 后 7.66MB）要下 110 秒上下；
-     本地 localhost 是瞬时的，这个坑只有真上线才看得见。
+  /* ---- 提前预载（v25 定稿）------------------------------------------------
+     起因：上线实测 —— GitHub Pages 对国内只有 ~65KB/s，比心页那套模型
+     （gzip 后 7.66MB）要下 110 秒上下；本地 localhost 是瞬时的，测不出来。
 
-     **踩过的两次弯路，别再走回去：**
-     弯路 1（自己 fetch 7 个文件塞 HTTP 缓存）：实测反而更慢，123 秒 vs 100 秒。
-       因为 fetch 预载和 MediaPipe 自己那套请求会同时跑，浏览器不会合并，
-       等于同一批文件下两遍，互相抢那点可怜带宽。
-     弯路 2（把大文件排到队首）：只是让"完成数"好看，总字节没变，
-       尾部照样拖一分钟；而且小文件被挤到后面，第三页反而更晚能跑。
+     **两次弯路，别再走回去：**
+     弯路 1（只提前设 iframe 的 src，让 MediaPipe 自己早拉）：
+       实测**直接把比心页搞废了** —— iframe 在隐藏状态（#egg3Page 还是 visibility:hidden）
+       里初始化 MediaPipe，模型卡在 59% 就报「识别模型没载进来」，之后进第三页也救不回来。
+       结论：MediaPipe 必须在 iframe 可见时才初始化，别想提前开。
+     弯路 2（把大文件排到队首）：只让"完成数"好看，总字节没变，尾部照样拖一分钟。
 
-     正解：**直接把 iframe 建起来，让 MediaPipe 自己做唯一的那一次下载。**
-     提前设 src → heart_ui.js 的 EMBED 分支（v25 已改）会自动 HEART.preload()，
-     wasm 和模型就开始拉了；等真进第三页，bootFrame() 看到 src 已存在不会重设，
-     相机直接接上同一次下载，一秒都不浪费。
+     最终做法：**自己 fetch 一遍把文件灌进 HTTP 缓存，进第三页那一刻掐断**。
+     · 掐断（abort）是为了不跟 MediaPipe 抢带宽 —— 实测两边同时跑等于下两遍，反而更慢。
+     · 已经下完的文件会留在缓存里，MediaPipe 请求直接命中（实测 fromDiskCache=true）；
+       正在下到一半的那个会被放弃，这是唯一会浪费的部分。
+     · 路径必须跟 js\heart.js 的 HANDS_DIR（"./models/hands/"）一致，差一个字就白下。 */
+  var PRELOAD_FILES = [
+    "hands_solution_packed_assets.data",      /* 3.96MB（gzip 后） */
+    "hands_solution_simd_wasm_bin.wasm",      /* 1.84MB */
+    "hand_landmark_lite.tflite",              /* 1.77MB */
+    "hands_solution_simd_wasm_bin.js",        /* 71KB */
+    "hands.js",                               /* 17KB */
+    "hands_solution_packed_assets_loader.js", /* 2.5KB */
+    "hands.binarypb"                          /* 338B */
+  ];
+  var preloadState = { started: false, done: 0, total: PRELOAD_FILES.length, aborted: false };
+  var preAbort = null;
 
-     内存/CPU 代价：iframe 提前起来会多一个 JS 上下文，wasm 编译吃 1~2 秒 CPU。
-     掉帧真出现了就把 egg.js 里的触发点从「第一页」挪到「第二页」。 */
-  var warmState = { started: false, pending: false };
   function preload() {
-    /* 名字沿用 preload，调用方（core.js / egg.js）不用改 */
-    if (warmState.started) return;
-    if (!FRAME) { warmState.pending = true; return; }  /* DOM 还没解析完，等 init 补 */
-    if (FRAME.getAttribute("src")) { warmState.started = true; return; }
-    warmState.started = true;
-    /* 这里刻意不走 bootFrame()：它会 emit() 状态，
-       而这时候 #egg3Page 还没 on，第二页收到 scene:"beating" 会以为第三页开了。 */
-    var src = FRAME.getAttribute("data-src") || "./heart.html";
-    FRAME.setAttribute("src", src);
+    if (preloadState.started || preloadState.aborted) return;
+    preloadState.started = true;
+    if (!global.fetch || !global.AbortController) return;
+
+    preAbort = new AbortController();
+    var queue = PRELOAD_FILES.slice();
+    /* 并发 3：预载是在人家看烟花/走彩蛋的路上跑的，不抢太多；
+       真等到进第三页，剩下的交给 MediaPipe 独占带宽。 */
+    var CONCURRENCY = 3;
+
+    function one(file) {
+      var url;
+      try {
+        url = new URL("./models/hands/" + file, document.baseURI).href;
+      } catch (e) { return Promise.resolve(); }
+      return fetch(url, { cache: "force-cache", signal: preAbort.signal })
+        .then(function (r) { return r.ok ? r.blob() : null; })
+        .then(function (b) { if (b) preloadState.done++; })
+        .catch(function () { /* 含 abort 与网络失败，一律吞掉 */ });
+    }
+
+    function worker() {
+      if (!queue.length) return Promise.resolve();
+      return one(queue.shift()).then(worker);
+    }
+
+    for (var i = 0; i < CONCURRENCY; i++) worker();
   }
-  var preloadState = warmState;
+
+  /* 进第三页那一刻调用：掐断还没下完的预载，把带宽整个让给 MediaPipe。
+     已经进缓存的文件不受影响，MediaPipe 请求会直接命中。 */
+  function abortPreload() {
+    if (!preAbort || preloadState.aborted) return;
+    preloadState.aborted = true;
+    try { preAbort.abort(); } catch (e) {}
+    preAbort = null;
+  }
 
   var EGG3 = global.EGG3 = {
     open: open,
