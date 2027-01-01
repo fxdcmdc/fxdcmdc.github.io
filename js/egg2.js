@@ -183,6 +183,10 @@
   buildDeco(decoA, DECO_A);
   buildDeco(decoB, DECO_B);
 
+  /* D-15：宽屏下装饰最右元素到便签左缘的目标间距（50~80 区间取 55，1366 下
+     整簇也不会贴到屏幕最左沿）。 */
+  var WIDE_DECO_GAP = 55;
+
   /* D-14 宽屏整组的缩放倍率（CSS 变量，手机/竖屏=1）。宽屏画面② 时
      整组还会左移 10.2×scale 来把「便签B + 照片」居中，装饰要预判这个落点。 */
   function wideMetrics() {
@@ -196,10 +200,13 @@
     return { scale: scale, shift: wide ? 10.2 * scale : 0, wide: wide };
   }
 
-  /* 贴着便签摆装饰。宽屏（便签左缘 x≥100）放左侧；窄竖屏放便签上方/两侧，
-     最后再 clamp 到视口里，任何尺寸都不至于跑出屏或全被便签盖住。
-     D-14：宽屏时装饰的尺寸、偏移也按 --wide-scale 一起放大；画面② 的 B 套
-     以「便签B 左缘」为基准，保证居中后左侧装饰仍在屏内（1366 也放得下）。 */
+  /* 贴着便签摆装饰。宽屏放便签左侧；窄竖屏放便签上方/两侧，最后再 clamp
+     到视口里，任何尺寸都不至于跑出屏或全被便签盖住。
+     D-14：宽屏时装饰尺寸、偏移按 --wide-scale 一起放大。
+     D-15：宽屏不再按固定偏移摆——先算出这一套里「最右元素的右缘」，把整簇
+     锚到可见便签左缘外侧 WIDE_DECO_GAP（55px）；纵向同时把整簇中心对齐
+     便签中线。画面① 用便签A 的矩形，画面② 用便签B 的矩形；手机/竖屏完全
+     不进入这段逻辑（仍走 nr.left / nr.top + 原偏移）。 */
   function layoutDecos() {
     if (!page || !notes) return;
     var nr = notes.getBoundingClientRect();
@@ -208,26 +215,43 @@
     var narrow = !wm.wide && nr.left < 100;
     var vw = page.clientWidth || window.innerWidth;
     var vh = page.clientHeight || window.innerHeight;
+    var cardAEl = document.getElementById("egg2CardA");
     var cardBEl = document.getElementById("egg2CardB");
     var sets = [[decoA, DECO_A], [decoB, DECO_B]];
     for (var s = 0; s < sets.length; s++) {
       var host = sets[s][0], list = sets[s][1];
       if (!host) continue;
       var baseLeft = nr.left;
-      if (wm.wide && s === 1) {
-        if (st.scene === "a") {
-          /* 画面① 时先预测画面② 的落点：整组左移 + 宽屏 B 便签不再右移（约 -1.7） */
-          baseLeft = nr.left - wm.shift - 1.7 * scale;
-        } else if (cardBEl) {
-          baseLeft = cardBEl.getBoundingClientRect().left;
+      var baseTop = nr.top;
+      if (wm.wide) {
+        var rightMax = -1e9, topMin = 1e9, topMax = -1e9;
+        for (var k = 0; k < list.length; k++) {
+          var rk = list[k].wide;
+          rightMax = Math.max(rightMax, rk[0] + list[k].s);
+          topMin = Math.min(topMin, rk[1]);
+          topMax = Math.max(topMax, rk[1] + list[k].s);
         }
+        var noteLeft;
+        if (s === 0) {
+          var ca = cardAEl && cardAEl.getBoundingClientRect();
+          noteLeft = ca ? ca.left : nr.left;
+        } else if (st.scene === "a") {
+          /* 画面① 时先预测画面② 的落点：整组左移 + 宽屏 B 便签不再右移（约 -1.7） */
+          noteLeft = nr.left - wm.shift - 1.7 * scale;
+        } else {
+          var cb = cardBEl && cardBEl.getBoundingClientRect();
+          noteLeft = cb ? cb.left : nr.left;
+        }
+        /* 这一套里最右元素的右缘 = noteLeft - 55；整簇中心 = 便签中线 */
+        baseLeft = noteLeft - WIDE_DECO_GAP - rightMax * scale;
+        baseTop = (nr.top + nr.height / 2) - ((topMin + topMax) / 2) * scale;
       }
       for (var i = 0; i < list.length && i < host.children.length; i++) {
         var it = list[i], el = host.children[i];
         var rel = narrow ? it.narrow : it.wide;
         var size = it.s * scale;
         var left = baseLeft + rel[0] * scale;
-        var top = nr.top + rel[1] * scale;
+        var top = baseTop + rel[1] * scale;
         left = Math.max(2, Math.min(vw - size - 2, left));
         top = Math.max(2, Math.min(vh - size - 2, top));
         el.style.width = size.toFixed(1) + "px";

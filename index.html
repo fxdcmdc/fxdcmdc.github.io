@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <!-- 新年留言板 · v12 · __NOW__ · 拆分为多文件（index.html + css/*5 + js/*3） -->
 <html lang="zh-CN">
 <head>
@@ -6,21 +6,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>新年 · 二〇二七</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%2305070d'/><g stroke='%23f0c060' stroke-width='1.6' stroke-linecap='round'><path d='M16 7v18M7 16h18M9.5 9.5l13 13M22.5 9.5l-13 13'/></g><circle cx='16' cy='16' r='3' fill='%23fff'/></svg>">
-<link rel="stylesheet" href="./css/scene.css">
-<link rel="stylesheet" href="./css/gate.css">
-<link rel="stylesheet" href="./css/page2.css">
-<link rel="stylesheet" href="./css/page3.css">
-<link rel="stylesheet" href="./css/panel.css">
+<link rel="stylesheet" href="./css/scene.css?v=27">
+<link rel="stylesheet" href="./css/gate.css?v=27">
+<link rel="stylesheet" href="./css/page2.css?v=27">
+<link rel="stylesheet" href="./css/page3.css?v=27">
+<link rel="stylesheet" href="./css/panel.css?v=27">
 <!-- 彩蛋开场（v17）：新文件，豆包搭骨架、千问精修 -->
-<link rel="stylesheet" href="./css/egg.css">
+<link rel="stylesheet" href="./css/egg.css?v=27">
 <!-- 彩蛋第二页（v21）：哭 3 次 / 但 笑一整年。全是千问的定金长相，不掺和 egg.css -->
-<link rel="stylesheet" href="./css/egg2.css">
+<link rel="stylesheet" href="./css/egg2.css?v=27">
 <!-- 彩蛋第三页（v24）：比心拍立得 + 礼物盒。归千问；没有它这一页就是裸的，注意别删 -->
-<link rel="stylesheet" href="./css/egg3.css">
+<link rel="stylesheet" href="./css/egg3.css?v=27">
 <!-- 横屏提示层（v14）：新文件，样式独立，不掺和其他 5 个 css -->
-<link rel="stylesheet" href="./css/rotate.css">
+<link rel="stylesheet" href="./css/rotate.css?v=27">
 <!-- 横屏重排（v14）：必须最后加载，只在手机横过来时生效 -->
-<link rel="stylesheet" href="./css/landscape.css">
+<link rel="stylesheet" href="./css/landscape.css?v=27">
 </head>
 <body>
 
@@ -437,8 +437,12 @@
       <!-- 那张纸：文字由 js\egg3.js 后填（业主稍后给），样式归千问。
            沿用便签那套横格纸语言，跟彩蛋第二页是一套视觉。 -->
       <article class="egg3-card" id="giftCard" aria-hidden="true">
-        <p class="egg3-card__text" id="giftCardText">（这段话还没写上来）</p>
-        <p class="egg3-card__sign" id="giftCardSign">二〇二七 · 新年</p>
+        <!-- v27：业主给的正文原封不动搬进来（源文件 G:\2栋二拐计划\传送门\zwj\祝福.txt）。
+             这一段约 380 字，比原来的占位长得多，纸条要能装下——字号/行距/是否滚动由
+             css\egg3.css 负责（WorkBuddy 名下，见 交接_5_WorkBuddy.txt【H·三轮】）。
+             标点、错别字一律按业主原文，不许"顺手修正"。 -->
+        <p class="egg3-card__text" id="giftCardText">元旦快乐鸭，祝文静，我也不会说什么漂亮话，那我就随便说点什么吧。说实话，这一年真的是让人几多欢喜几多愁啊，我已经目睹了你掉过几次小珍珠，虽然你每次都坚强的说没有。但你泛红的眼角，泛着泪花的目光总是遮掩不住任何东西。转头间，泪水被决堤了，我们都清楚，很多矛盾是难以避免的。但我仍会劝你在接下来的2027年里少掉点小珍珠，小珍珠可值钱了，掉出来可就不值钱了，是的，这句话我已经说过一遍了，你的努力不需要任何人来认可，你的优秀不需要任何人来定义。即使在无人注意的角落也要闪耀发光，是金子总会发光，就算是煤炭，它也蕴含着巨大的的能量和无可替代的价值。祝你在2027年找到独属于自己的生活节奏，精彩活力，活的闪耀；即使生活不如意，也能保持住你的那份乐观、开朗和甜甜的笑容。</p>
+        <p class="egg3-card__sign" id="giftCardSign">钟鑫成 · 2027.1.1</p>
       </article>
       <!-- 音频：业主给的文件还没到，先挂 zwj.m4a（3.05s / 48kHz / 75,764B）占位。
            preload="none" 是故意的：不点礼物盒就一个字节都不下。 -->
@@ -478,17 +482,17 @@
 </div>
 
 
-<script src="./js/core.js"></script>
-<script src="./js/fireworks.js"></script>
-<script src="./js/wand.js"></script>
+<script src="./js/core.js?v=27"></script>
+<script src="./js/fireworks.js?v=27"></script>
+<script src="./js/wand.js?v=27"></script>
 <!-- 第三页星空点灯：独立文件，加载顺序必须在 core.js 之后（要读 page 变量） -->
-<script src="./js/starfield.js"></script>
+<script src="./js/starfield.js?v=27"></script>
 <!-- 彩蛋开场（v17）：粉引擎（DeepSeek）+ 时间轴（豆包）。顺序不能反，egg.js 要用 window.POWDER -->
-<script src="./js/fx_powder.js"></script>
-<script src="./js/egg.js"></script>
+<script src="./js/fx_powder.js?v=27"></script>
+<script src="./js/egg.js?v=27"></script>
 <!-- 彩蛋第二页（v21）：哭 3 次 / 但 笑一整年。必须在 egg.js 之后（egg.js 负责把页面推进来） -->
-<script src="./js/egg2.js"></script>
+<script src="./js/egg2.js?v=27"></script>
 <!-- 彩蛋第三页（v24）：比心 iframe 的懒加载 + 礼物盒编排。归豆包。 -->
-<script src="./js/egg3.js"></script>
+<script src="./js/egg3.js?v=27"></script>
 </body>
 </html>
