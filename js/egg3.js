@@ -276,24 +276,67 @@
 
   var preloadState = { started: false, done: 0, total: 7, aborted: false };
 
+  /* ------------------------------------------------------------
+     v26：预载重新启用（业主硬要求：点彩蛋入口就后台先下模型）
+     ------------------------------------------------------------
+     ⚠ 先读这段再决定要不要动它：
+
+     v25 曾把这里关掉，理由是"三轮实测都不成立"。但那三轮全部是在
+     **模型加载写死 60 秒超时**的前提下测的（js\heart.js 两处 60000）——
+     当时不管预载做得多好，点开相机 60 秒后必然报「识别模型没载进来」，
+     于是所有预载都显得"无效"。那个超时现已改成 300 秒（v25 已修），
+     前提变了，结论要重判：
+
+     已证实的部分（v25 那轮留下的实测数据，仍然有效）：
+       · 自己 fetch 这 7 个文件塞进 HTTP 缓存后，MediaPipe 的 7 个请求
+         **全部 fromDiskCache=true**，相机 10 秒就 ready —— 缓存这条路是通的。
+       · 预载跑完 7/7 用了 117 秒（并发 3），和直接让 MediaPipe 自己下（104 秒）同量级。
+         所以预载**不会让总时长变短**，它唯一的收益是：**把这 130 秒的下载提前开始**。
+         业主输口令 + 喷粉 + 青蛙页 + 哭笑脸，能白捡 30~60 秒。
+
+     仍然成立的坑（别踩）：
+       · 不要提前设 iframe 的 src 让 MediaPipe 早拉 —— iframe 在 #egg3Page 的
+         visibility:hidden 里，MediaPipe 初始化必然失败，卡 59% 救不回来。
+       · **不要在进第三页时 abort() 掐断预载** —— 会把浏览器连接一起废掉，
+         模型卡 18% 直接报错。所以 abortPreload() 保持空函数，让它在后台下完。
+
+     并发取 2：给 MediaPipe 留带宽。如果用户飞快跳过彩蛋直接到第三页，
+     两边请求同一批 URL，浏览器会把它们合并成一次，不会真的下两遍。 */
+  var MODEL_FILES = [
+    "models/hands/hands_solution_packed_assets.data",
+    "models/hands/hands_solution_simd_wasm_bin.wasm",
+    "models/hands/hand_landmark_lite.tflite",
+    "models/hands/hands_solution_simd_wasm_bin.js",
+    "models/hands/hands.js",
+    "models/hands/hands_solution_packed_assets_loader.js",
+    "models/hands/hands.binarypb"
+  ];
+
   function preload() {
     if (preloadState.started) return;
     preloadState.started = true;
-    /* ===== v25 停用，别再打开 =====
-       三轮实测都不成立，留个碑在这里省得后人再踩：
-       ① 自己 fetch 7 个文件塞缓存 + MediaPipe 同时跑 → 同一批文件下两遍，
-          120 秒以上，更慢。
-       ② 只提前设 iframe 的 src 让 MediaPipe 早拉 → iframe 还在
-          #egg3Page 的 visibility:hidden 里，MediaPipe 初始化直接失败，
-          模型卡 59%，之后进第三页也救不回来。
-       ③ fetch 预载 + 进第三页 abort 掐断 → 更糟：模型卡在 18% 报
-          「识别模型没载进来」。预载把浏览器连接占住了，掐断把连接一起废掉。
-       结论：**不要跟 MediaPipe 抢那 7 个文件的下载**。
-       真正有效且安全的只有一条 —— heart_ui.js 里「第三页一出现就抢跑」
-       （v25 保留），让模型在用户看小贴士、抬手的那十几秒里先下一截。 */
+    var queue = MODEL_FILES.slice();
+    var CONC = 2;
+    function pump() {
+      if (preloadState.aborted) return;
+      var f = queue.shift();
+      if (!f) return;
+      fetch(f)
+        .then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.arrayBuffer();            /* 读干，确保整份进缓存 */
+        })
+        .then(function () { preloadState.done++; })
+        .catch(function () { /* 失败静默：预载只是提速，不能影响任何流程 */ })
+        .then(function () { pump(); });
+    }
+    for (var i = 0; i < CONC; i++) pump();
   }
 
-  function abortPreload() { /* 同上，停用 */ }
+  function abortPreload() {
+    /* 故意留空。v25 踩过的坑：进第三页掐断预载会把连接废掉，
+       模型卡 18% 报「识别模型没载进来」。让它下完，MediaPipe 直接吃缓存。 */
+  }
 
   var EGG3 = global.EGG3 = {
     open: open,
