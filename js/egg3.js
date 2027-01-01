@@ -265,66 +265,44 @@
     }
 
     global.addEventListener("message", onMessage);
+
+    /* 冷启动时 preload() 可能比 DOM 解析更早被调用（core.js 首屏空闲就喊了），
+       那时 FRAME 还是 null，先记一笔 pending，这里补上。 */
+    if (warmState.pending) preload();
   }
 
-  /* ---- 提前预载（v25，2027-01-01 补）--------------------------------------
-     上线实测暴露的坑：GitHub Pages 对国内只有 ~72KB/s，
-     12.75MB 的识别模型要跑近 3 分钟才下得完；本地 localhost 是瞬时的，测不出来。
-     办法是访客一进彩蛋第一页，就在后台把这几个文件先灌进 HTTP 缓存，
-     等他走到第三页，MediaPipe 直接命中缓存，等待就藏在前面那段路上了。
+  /* ---- 提前预热（v25 定稿，2027-01-01）------------------------------------
+     起因：上线实测暴露 —— GitHub Pages 对国内只有 ~65KB/s，
+     比心页那套识别模型（gzip 后 7.66MB）要下 110 秒上下；
+     本地 localhost 是瞬时的，这个坑只有真上线才看得见。
 
-     三个要点，改之前先看：
-     1) 只把副本下进缓存，拿到 body 立刻丢掉，不常驻 JS 内存（手机吃不消）。
-     2) 并发 6。实测单连接只有 ~22KB/s，开满浏览器默认的 6 连接总时长最短（117s→约 70s），
-        再往上只会排队，还会拖慢青蛙页动画。
-     3) 失败一律吞掉。预载是白送的加速，不能因为它报错连累彩蛋本身。
-     4) 路径必须跟 js\heart.js 的 HANDS_DIR（"./models/hands/"）一致，
-        差一个字符缓存就命不中，等于白下 12MB。 */
-  /* 顺序是**大的在前**，不是按 MediaPipe 的加载顺序。
-     踩过的坑：按 hands.js→...→wasm 那种自然顺序排，wasm(1.84MB) 和 data(3.96MB)
-     被排到队尾，等前面几个小文件下完才轮到它，尾部单独拖一分钟；
-     实测 25 秒走完流程时预载只完成 5/7，访客还得再干等 75 秒。
-     改成大的先开，尾巴就不会只剩一个大文件在跑。 */
-  var PRELOAD_FILES = [
-    "hands_solution_packed_assets.data",      /* 3.96MB（gzip 后） */
-    "hands_solution_simd_wasm_bin.wasm",      /* 1.84MB */
-    "hand_landmark_lite.tflite",              /* 1.77MB */
-    "hands_solution_simd_wasm_bin.js",        /* 71KB */
-    "hands.js",                               /* 17KB */
-    "hands_solution_packed_assets_loader.js", /* 2.5KB */
-    "hands.binarypb"                          /* 338B */
-  ];
-  var preloadState = { started: false, done: 0, total: PRELOAD_FILES.length };
+     **踩过的两次弯路，别再走回去：**
+     弯路 1（自己 fetch 7 个文件塞 HTTP 缓存）：实测反而更慢，123 秒 vs 100 秒。
+       因为 fetch 预载和 MediaPipe 自己那套请求会同时跑，浏览器不会合并，
+       等于同一批文件下两遍，互相抢那点可怜带宽。
+     弯路 2（把大文件排到队首）：只是让"完成数"好看，总字节没变，
+       尾部照样拖一分钟；而且小文件被挤到后面，第三页反而更晚能跑。
 
+     正解：**直接把 iframe 建起来，让 MediaPipe 自己做唯一的那一次下载。**
+     提前设 src → heart_ui.js 的 EMBED 分支（v25 已改）会自动 HEART.preload()，
+     wasm 和模型就开始拉了；等真进第三页，bootFrame() 看到 src 已存在不会重设，
+     相机直接接上同一次下载，一秒都不浪费。
+
+     内存/CPU 代价：iframe 提前起来会多一个 JS 上下文，wasm 编译吃 1~2 秒 CPU。
+     掉帧真出现了就把 egg.js 里的触发点从「第一页」挪到「第二页」。 */
+  var warmState = { started: false, pending: false };
   function preload() {
-    if (preloadState.started) return;
-    preloadState.started = true;
-    if (!global.fetch || !global.URL) return;
-
-    var queue = PRELOAD_FILES.slice();
-    /* 并发 6 —— 实测单连接只有 ~22KB/s，并发 3 才跑到 ~65KB/s、总时长 117 秒；
-       浏览器对同一域名默认就是 6 个连接，开到 6 能把总时长压到 70 秒上下。
-       再高没用（超出的连接会排队），还会拖慢青蛙页那段动画。 */
-    var CONCURRENCY = 6;
-
-    function one(file) {
-      var url;
-      try {
-        url = new URL("./models/hands/" + file, document.baseURI).href;
-      } catch (e) { return Promise.resolve(); }
-      return fetch(url, { cache: "force-cache" })
-        .then(function (r) { return r.ok ? r.blob() : null; })
-        .then(function (b) { if (b) preloadState.done++; })
-        .catch(function () { /* 吞掉：预载失败不影响比心页正常拉取 */ });
-    }
-
-    function worker() {
-      if (!queue.length) return Promise.resolve();
-      return one(queue.shift()).then(worker);
-    }
-
-    for (var i = 0; i < CONCURRENCY; i++) worker();
+    /* 名字沿用 preload，调用方（core.js / egg.js）不用改 */
+    if (warmState.started) return;
+    if (!FRAME) { warmState.pending = true; return; }  /* DOM 还没解析完，等 init 补 */
+    if (FRAME.getAttribute("src")) { warmState.started = true; return; }
+    warmState.started = true;
+    /* 这里刻意不走 bootFrame()：它会 emit() 状态，
+       而这时候 #egg3Page 还没 on，第二页收到 scene:"beating" 会以为第三页开了。 */
+    var src = FRAME.getAttribute("data-src") || "./heart.html";
+    FRAME.setAttribute("src", src);
   }
+  var preloadState = warmState;
 
   var EGG3 = global.EGG3 = {
     open: open,
