@@ -1,0 +1,120 @@
+/* ============================================================
+   landscape.css —— 横屏重排（v14 新建）
+   谁能改：千问（视觉精修）；类名与结构由豆包定，改选择器前先看 page2.css / page3.css
+   依赖：scene.css 的 :root 变量 + 各页原有类名；本文件必须最后加载
+   做什么：
+     只在「手机横过来」时生效（orientation:landscape 且高度 ≤600，桌面横窗不受影响）。
+     三件事：
+       1. 首屏大字收小一档，上滑提示贴边
+       2. 第二页礼花筒下移、缩小，仙女棒挪近（横屏左右距离长，别让访客横跨半个屏去拖）
+       3. 第三页改左右分栏：左边整片是星空，右边是标题+输入+读句卡片
+     竖屏一切照旧，本文件不参与。
+   ============================================================ */
+
+@media (orientation: landscape) and (max-height: 600px){
+
+  /* ============ 首屏 ============ */
+  .hero-copy h1{
+    font-size:clamp(22px, 5.6vw, 42px);
+    letter-spacing:.24em;text-indent:.24em;line-height:1.3;
+  }
+  .hero-copy .sub{margin-top:10px;font-size:11px;letter-spacing:.28em;text-indent:.28em}
+  /* 上滑提示上提：原来 bottom:12px 在 390 高的横屏上几乎压着屏幕边，拇指会误触 */
+  .swipe{bottom:calc(22px + var(--sab));font-size:12px;min-height:40px}
+
+  .gear{width:40px;height:40px}
+
+  /* ============ 身份门 ============ */
+  .gate-card{padding:22px 26px 20px}
+  .gate-card h2{font-size:22px}
+  .gate-sub{margin-top:12px;font-size:12px;line-height:1.7}
+
+  /* ============ 第二页 ============ */
+  /* 筒下移一点、收小：横屏高度只有 390 左右，原尺寸会把"天上"挤没 */
+  .fw-unit{top:52%}
+  .fw-svg{width:126px;height:163px}
+  /* 筒座底那圈落地阴影：筒缩到 126 宽后，原阴影相对显得脏且发闷，横屏压一档 */
+  .fw-svg ellipse{opacity:.72}
+  /*
+     .wand 的 left/top 在这里其实是无效声明 —— js\wand.js 的 placeWand()
+     会给元素写行内 style.left/top，行内样式优先级更高。
+     想真正改仙女棒的初始落点，得改 js\wand.js 第 20 行的
+     placeWand(igW * .28, igH * .66)（横屏建议 x 提到 .34、y 降到 .58）。
+     那两个数在豆包手里，我只留这条说明，不自己覆盖 ——
+     用 !important 硬压会连访客拖动一起废掉（拖动时 JS 也在写行内样式）。
+  */
+  .wand{left:20%;top:72%}
+  .wand .stick{height:92px}
+  /* 提示文字盒子的行高会让视觉底边比盒子再低约 2px，
+     豆包原值 58 在 390 高的横屏上会被裁掉一点点，这里多留 4px 安全边。 */
+  .ignite-hint{bottom:calc(62px + var(--sab));font-size:11px;letter-spacing:.18em;text-indent:.18em}
+
+  /* 「回去」按钮：竖屏是居中 fixed，横屏第三页分栏后它会正好压在分界线上，挪到左下角。
+     —— 2026-12-31 千问改：原来只写了裸 .back 与 body.p3 .back，
+        page2.css:113 是 `body.p2 .back, body.p3 .back{transform:translate(-50%,0)}`（三个类），
+        p2 那条我没有任何同级规则去压，于是 left 生效成 14px 后又被拉 -46.68 → left=-32.68，半个按钮出屏。
+        修法（豆包 22:56 报的）：p2/p3 都写成同级选择器 + transform:none，
+        想要那 14px 的下压感就写进 left/bottom，别在 transform 上叠。 */
+  .back,
+  body.p2 .back,
+  body.p3 .back{
+    left:calc(14px + var(--sal));right:auto;
+    bottom:calc(10px + var(--sab));
+    transform:none;
+  }
+
+  /* ============ 第三页：左右分栏 ============ */
+  /* 左边留给星空（固定占 54%），右边文字一列。星星的分布由 js\starfield.js
+     按 W > H*1.15 自动收到左半区，这里的比例要和它对齐，改一边就得改另一边。
+     ↓ 54% / 46% 是硬约束，不要动。 */
+  .third{
+    display:grid;
+    grid-template-columns:54% 46%;
+    align-items:center;
+    justify-content:stretch;
+    padding:calc(14px + var(--sat)) calc(16px + var(--sar)) calc(14px + var(--sab)) calc(16px + var(--sal));
+    overflow:hidden;
+    scroll-padding-bottom:0;
+  }
+  .third-inner{
+    grid-column:2;
+    align-self:center;
+    width:100%;max-width:none;
+    /* 左边留 8px：文字不贴住与星空的分界线，右侧留给滚动条以外的呼吸 */
+    padding:0 6px 0 8px;
+    align-items:flex-start;
+    text-align:left;
+  }
+  .third h2{font-size:19px;letter-spacing:.06em;line-height:1.4}
+  .third .desc{margin:6px 0 0;font-size:12px;line-height:1.7;text-align:left;max-width:none}
+
+  /* 输入区：横屏纵向只有 360 左右可用，间距整体比豆包那版再收 2px，
+     留出余量给"卡片出现后"的高度（卡片是点星星才出现的，出现后不能再挤出去） */
+  .star-form{margin:12px 0 0;max-width:none;gap:8px}
+  .star-input{height:40px;font-size:16px}          /* ≥16px 是硬约束，别调小 */
+  .star-btn{height:40px;padding:0 14px;font-size:13px}   /* ≥40 是硬约束 */
+  .star-tip{margin:6px 0 0;max-width:none;font-size:11px;line-height:1.65;text-align:left}
+
+  /* 读句卡片：横屏下更通透一点 —— 底再淡、边更细、不加阴影，
+     避免小高度上出现一块"灰板"压在星空边上 */
+  .star-read{
+    margin:10px 0 0;max-width:none;padding:10px 12px 9px;border-radius:2px;
+    background:rgba(20,27,42,.5);
+    border-color:rgba(244,241,232,.1);
+  }
+  .star-read-text{font-size:13px;line-height:1.75}
+  .star-read-meta{margin-top:5px;font-size:10px}
+  .star-read::before{width:22px;margin-bottom:7px}
+}
+
+/* 极矮的横屏（老机型 320×480 横过来只有 320 高）再压一档 */
+@media (orientation: landscape) and (max-height: 420px){
+  .fw-svg{width:104px;height:135px}
+  .wand .stick{height:74px}
+  .third h2{font-size:17px}
+  .third .desc{font-size:11px;line-height:1.6}
+  .star-form{margin-top:10px}
+  .star-tip{font-size:10px;margin-top:5px}
+  .star-read{margin-top:8px;padding:9px 11px 8px}
+  .star-read-text{font-size:12px;line-height:1.7}
+}

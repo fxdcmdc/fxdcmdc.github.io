@@ -1,0 +1,480 @@
+/* ============================================================
+   heart.css —— 比心页的样式
+   谁能改：千问（豆包骨架，本轮整段重写）
+   业主的要求（2027-01-01 深夜，照抄）：
+     「摄像头反馈到屏幕上，屏幕用一个拍立得的相框，而且这个可以保存到相册，
+       还有个小提示要有个小字在旁边识别这个动作是否到位」
+     「要确保这个手指的比心和人物都在画面内」
+     「人物比心动作」
+   结构不动（heart.html 归豆包），这里只管长得怎么样。
+
+   —— 千问 2027-01-01 重写说明（豆包可对着核）——
+   1) 白边改成跟 js\heart_export.js 的 POLA 等比，不再用固定 px：
+        POLA side .045 / bottom .160 是以「内容宽」为基准的，
+        所以 --side = 内容宽 × 4.5%，caption 高 = 内容宽 × 16%，
+        屏内那张纸的宽高比因此锁死 = 1.09 : 0.955 = 1.1414。
+      ★ 谁要改白边比例，改 --pw 之外的系数没用，必须同步改 POLA。
+   2) 小字四态补齐：is-ok / is-warn / is-err 之外，接线层还会挂 is-wait，
+      原骨架没有，这版补上（点会在呼吸，表示"还在等"）。
+   3) 出相纸加了「从机器里吐出来 + 显影」两段动效（心形到位按快门之后）。
+   4) 顺带把 .heart-result 的 backdrop-filter 从 10px 收到 6px（红线以内）。
+   5) 没有外链字体/图片，颗粒全是渐变画的；动效只用 transform / opacity。
+
+   硬约束（豆包 G-7，逐条守住）：
+     · .polaroid__win 必须 4:3（heart_export.js 按 4:3 从中间裁）
+     · 横屏 390 高整页装下，不出滚动条
+     · 不引外链字体/图片；不用 emoji 当图标
+     · #rotateTip / #btnDownload 的显隐由 heart_ui.js 控，样式里绝不写死 display:none
+   ============================================================ */
+
+:root{
+  --ink:#e9e4d8;
+  --dim:rgba(233,228,216,.52);
+  --paper:#fbf8f0;
+  --gold:#f0c060;
+  --bg:#0b0d12;
+  --ok:#8fd68a;
+  --warn:#f0c060;
+  --err:#e08a7a;
+  --load:0;              /* 加载进度 0~1，由 heart.js 写；进度条只认它 */
+  --hand:"Segoe Script","Bradley Hand","LXGW WenKai","Kaiti SC","KaiTi","楷体",cursive,serif;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:
+    radial-gradient(ellipse at 50% 0%,rgba(240,192,96,.06),rgba(11,13,18,0) 60%),
+    radial-gradient(ellipse at 50% 108%,rgba(224,86,60,.05),rgba(11,13,18,0) 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+  overflow:hidden;
+}
+
+/* ---------- 舞台：横屏 = 左相框 / 右侧栏；竖屏 = 上下 ---------- */
+.heart-screen{
+  position:fixed;inset:0;
+  /* 外援改：整组限宽居中。以前相框+提示+按钮各按内容宽排在 flex 里，
+     横屏 844 宽时总宽用不满、视觉重心偏左；现在信息列 flex:1 撑开（见 .heart-side），
+     整组铺满限宽，左右留白对称。 */
+  width:min(100%, 1020px);margin:0 auto;
+  display:flex;align-items:center;align-content:center;justify-content:center;gap:30px;
+  padding:calc(18px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right))
+          calc(18px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
+}
+
+/* ============================================================
+   拍立得
+   --pw = 内容（取景窗）宽。纸的白边、底白区全部由它换算，
+   于是屏内构图和导出那张永远同一个比例。
+   ============================================================ */
+.polaroid{
+  --pw:min(52vw, 460px, calc((100vh - 56px) / .955));
+  --pw:min(52vw, 460px, calc((100dvh - 56px) / .955));
+  --side:calc(var(--pw) * .045);      /* POLA side .045 */
+  --btm:calc(var(--pw) * .16);        /* POLA bottom .160 */
+
+  position:relative;
+  margin:0;
+  padding:var(--side) var(--side) 0;
+  /* 纸：暖白偏米 + 极细颗粒 + 轻微上下明暗（全是渐变，没有外链图） */
+  background:
+    radial-gradient(120% 80% at 50% 4%,rgba(255,255,255,.85),rgba(255,255,255,0) 58%),
+    radial-gradient(circle at 50% 50%,rgba(107,88,68,.055) .5px,rgba(107,88,68,0) .7px) 0 0/7px 7px,
+    radial-gradient(circle at 30% 70%,rgba(107,88,68,.038) .5px,rgba(107,88,68,0) .7px) 3px 4px/5px 5px,
+    radial-gradient(circle at 70% 30%,rgba(255,255,255,.5) .4px,rgba(255,255,255,0) .6px) 2px 1px/9px 9px,
+    linear-gradient(180deg,#fdfbf4 0%,#f8f3e7 60%,#f1ebdd 100%);
+  border-radius:3px 4px 5px 3px / 4px 3px 4px 5px;   /* 极轻不规则，像拿过一次的相纸 */
+  box-shadow:
+    0 30px 58px -20px rgba(0,0,0,.72),
+    0 10px 22px rgba(0,0,0,.40),
+    0 1px 0 rgba(255,255,255,.70) inset,
+    0 -1px 0 rgba(120,96,64,.14) inset,
+    1px 0 0 rgba(255,255,255,.34) inset,
+    -1px 0 0 rgba(255,255,255,.34) inset,
+    0 0 0 1px rgba(255,255,255,.06);
+  transform:rotate(-1.7deg);
+  transition:transform .55s cubic-bezier(.2,.86,.26,1);
+}
+/* 四角极轻磨损（压在纸上、被取景窗盖住的那部分看不见） */
+.polaroid::before{
+  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  border-radius:inherit;
+  background:
+    radial-gradient(circle at 0 0,rgba(120,96,64,.11),rgba(120,96,64,0) 22px),
+    radial-gradient(circle at 100% 0,rgba(120,96,64,.08),rgba(120,96,64,0) 20px),
+    radial-gradient(circle at 0 100%,rgba(120,96,64,.12),rgba(120,96,64,0) 26px),
+    radial-gradient(circle at 100% 100%,rgba(120,96,64,.09),rgba(120,96,64,0) 22px);
+}
+.polaroid__win,.polaroid__caption{position:relative;z-index:1}
+
+/* 比心成立时整张纸摆正一点：像"被抓到之后本人坐直了" */
+.polaroid.is-heart{transform:rotate(-.35deg)}
+
+.polaroid__win{
+  position:relative;
+  aspect-ratio:4 / 3;
+  width:var(--pw);
+  background:#111318;
+  overflow:hidden;
+  border-radius:2px;
+  /* 内描边对齐 POLA 导出那张的照片边缘 rgba(60,44,26,.13) + 一点暗角 */
+  box-shadow:
+    0 0 0 2px rgba(60,44,26,.13) inset,
+    0 0 30px rgba(0,0,0,.34) inset;
+}
+.polaroid__win video{
+  position:absolute;inset:0;width:100%;height:100%;
+  object-fit:cover;
+  transform:scaleX(-1);          /* 前置镜像；存下来的图也已镜像好（见 heart_export） */
+  opacity:0;transition:opacity .45s;
+}
+.polaroid.is-live .polaroid__win video{opacity:1}
+
+/* 空态 */
+.polaroid__idle{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:12px;
+  color:rgba(233,228,216,.34);
+  transition:opacity .35s, visibility .35s;
+}
+.polaroid__idle.is-hidden{opacity:0;visibility:hidden}
+.polaroid__idleIcon{
+  font-size:34px;line-height:1;color:rgba(240,192,96,.5);
+  transform-origin:50% 58%;
+  animation:heartIdleBeat 2.6s ease-in-out infinite;
+}
+.polaroid__idleText{font-size:12px;letter-spacing:.22em;text-indent:.22em}
+@keyframes heartIdleBeat{0%,100%{opacity:.5;transform:scale(1)}50%{opacity:.85;transform:scale(1.07)}}
+
+/* 快门白 */
+.polaroid__flash{
+  position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;
+}
+.polaroid__flash.is-fire{animation:heartFlash 340ms ease-out}
+@keyframes heartFlash{0%{opacity:0}12%{opacity:.9}100%{opacity:0}}
+
+/* 比心成立：暖光呼吸 + 一句"抓到你了"（贴在左上角，不挡人和手） */
+.polaroid__glow{
+  position:absolute;inset:0;pointer-events:none;opacity:0;
+  box-shadow:
+    0 0 0 2px rgba(240,192,96,.85) inset,
+    0 0 34px rgba(240,192,96,.5) inset;
+  transition:opacity .35s;
+}
+.polaroid.is-heart .polaroid__glow{opacity:1;animation:heartGlow 1.6s ease-in-out infinite}
+@keyframes heartGlow{0%,100%{opacity:.5}50%{opacity:1}}
+.polaroid__glow::after{
+  content:"抓到你了";
+  position:absolute;left:9px;top:8px;
+  padding:3px 8px 3px 7px;
+  font-size:10.5px;letter-spacing:.16em;
+  color:#5a4a2e;
+  background:linear-gradient(180deg,rgba(255,236,190,.94),rgba(240,192,96,.86));
+  border-radius:2px;
+  box-shadow:0 2px 6px rgba(0,0,0,.3);
+  opacity:0;transform:translateY(-6px) scale(.9);
+  transition:opacity .3s .08s, transform .34s cubic-bezier(.2,.86,.26,1) .08s;
+}
+.polaroid.is-heart .polaroid__glow::after{opacity:1;transform:translateY(0) scale(1)}
+
+/* 底白边 + 日期（高度 = 内容宽 ×16%，和导出那张同一块留白） */
+.polaroid__caption{
+  margin:0;
+  height:var(--btm);
+  display:flex;align-items:center;justify-content:center;
+  padding-top:calc(var(--btm) * .08);   /* 贴近导出里 dateY .62 的位置 */
+  font-family:var(--hand);
+  font-style:italic;
+  font-size:max(11px, calc(var(--pw) * .034));
+  letter-spacing:.06em;
+  color:rgba(74,66,56,.82);
+}
+
+/* ============================================================
+   小字提示：像有人在旁边小声提醒
+   接线层会整体重写 className（"heart-hint is-" + kind），
+   所以这里只认 is-ok / is-warn / is-err / is-wait 四个后缀。
+   ============================================================ */
+/* 右侧信息列：撑开相框之外的剩余宽度，提示在上、按钮沉底，
+   和相框等高（align-self:stretch + max-height 封顶，auto 边距负责垂直居中）。 */
+.heart-side{
+  flex:1 1 auto;min-width:190px;max-width:360px;
+  align-self:stretch;max-height:520px;margin:auto 0;
+  display:flex;flex-direction:column;align-items:stretch;
+  padding:4px 0;
+}
+.heart-side .heart-actions{margin-top:auto}
+
+/* 加载期极细进度条：2px 暖金线，scaleX 由 --load 驱动。
+   opacity 用 --load*(1---load) 的抛物线：0 和 1 时为 0（没加载/已就绪都隐藏），
+   中间迅速到 1——不用 JS 再管显隐，也不会满格挂在那儿。 */
+.heart-loadbar{
+  height:2px;margin-top:14px;border-radius:2px;overflow:hidden;
+  background:rgba(233,228,216,.10);
+  opacity:calc(min(1, var(--load) * (1 - var(--load)) * 40));
+  transition:opacity .45s;
+}
+.heart-loadbar__fill{
+  display:block;height:100%;border-radius:2px;
+  background:linear-gradient(90deg,rgba(240,192,96,.55),var(--gold));
+  transform:scaleX(var(--load));transform-origin:0 50%;
+  transition:transform .35s linear;
+}
+
+.heart-hint{
+  position:relative;
+  display:flex;align-items:center;gap:9px;
+  width:100%;
+  padding:10px 14px 10px 12px;
+  border-radius:3px;
+  background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.022));
+  border:1px solid rgba(233,228,216,.10);
+  border-left:2px solid rgba(233,228,216,.24);
+  box-shadow:0 12px 26px rgba(0,0,0,.34);
+  transition:border-color .35s, border-left-color .35s, background .35s;
+}
+.heart-hint__dot{
+  position:relative;width:7px;height:7px;border-radius:50%;flex:0 0 auto;
+  background:var(--dim);transition:background .35s;
+}
+.heart-hint__text{
+  font-family:var(--hand);
+  font-size:12.5px;line-height:1.6;letter-spacing:.02em;
+  color:var(--dim);transition:color .35s;
+}
+
+/* 等：点一下一下地呼吸，表示"还在看" */
+.heart-hint.is-wait{border-left-color:rgba(233,228,216,.4)}
+.heart-hint.is-wait .heart-hint__dot{background:rgba(233,228,216,.75);animation:heartWait 1.15s ease-in-out infinite}
+.heart-hint.is-wait .heart-hint__text{color:rgba(233,228,216,.72)}
+@keyframes heartWait{0%,100%{opacity:.28}50%{opacity:1}}
+
+/* 到位：绿色，点外面有一圈扩散的环 */
+.heart-hint.is-ok{
+  border-color:rgba(143,214,138,.30);
+  border-left-color:rgba(143,214,138,.85);
+  background:linear-gradient(180deg,rgba(143,214,138,.10),rgba(143,214,138,.03));
+}
+.heart-hint.is-ok .heart-hint__dot{background:var(--ok)}
+.heart-hint.is-ok .heart-hint__text{color:rgba(203,238,199,.96)}
+.heart-hint.is-ok .heart-hint__dot::after{
+  content:"";position:absolute;left:-4px;top:-4px;width:7px;height:7px;border-radius:50%;
+  border:1px solid rgba(143,214,138,.6);
+  animation:heartPing 1.9s ease-out infinite;
+}
+@keyframes heartPing{0%{opacity:.75;transform:scale(.6)}70%,100%{opacity:0;transform:scale(2.6)}}
+
+/* 不到位：琥珀，边框轻微"推"一下，像有人把话重复了一遍 */
+.heart-hint.is-warn{
+  border-color:rgba(240,192,96,.28);
+  border-left-color:rgba(240,192,96,.85);
+  background:linear-gradient(180deg,rgba(240,192,96,.09),rgba(240,192,96,.025));
+}
+.heart-hint.is-warn .heart-hint__dot{background:var(--warn)}
+.heart-hint.is-warn .heart-hint__text{color:rgba(242,216,163,.95)}
+.heart-hint.is-warn{animation:heartNudge 1.1s ease-out infinite}
+@keyframes heartNudge{0%,72%,100%{transform:translateX(0)}80%{transform:translateX(-2px)}88%{transform:translateX(2px)}}
+
+/* 出错：暗红，安静下来（不闪、不催） */
+.heart-hint.is-err{
+  border-color:rgba(224,138,122,.34);
+  border-left-color:rgba(224,138,122,.9);
+  background:linear-gradient(180deg,rgba(224,138,122,.10),rgba(224,138,122,.03));
+}
+.heart-hint.is-err .heart-hint__dot{background:var(--err)}
+.heart-hint.is-err .heart-hint__text{color:rgba(241,193,183,.95)}
+
+/* ---------- 按钮 ---------- */
+.heart-actions{display:flex;flex-direction:column;gap:10px;align-items:stretch}
+
+.heart-btn{
+  appearance:none;
+  padding:11px 20px;
+  border-radius:9px;
+  background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.14);
+  color:var(--ink);
+  font-size:13px;letter-spacing:.1em;
+  font-family:inherit;
+  cursor:pointer;
+  transition:background .22s, border-color .22s, color .22s, opacity .22s, transform .22s;
+}
+.heart-btn:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.22)}
+.heart-btn:active{transform:translateY(1px)}
+.heart-btn:disabled{opacity:.3;cursor:default;transform:none}
+.heart-btn--main{border-color:rgba(240,192,96,.42);color:#f4e2b6}
+.heart-btn--main:hover{background:rgba(240,192,96,.1);border-color:rgba(240,192,96,.6)}
+.heart-btn--main.is-on{border-color:rgba(224,138,122,.4);color:#f0bcb2}
+a.heart-btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+
+/* ============================================================
+   出相纸：先"被吐出来"，再"显影"
+   ============================================================ */
+.heart-result{
+  position:fixed;inset:0;z-index:60;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  background:rgba(6,8,12,.9);
+  backdrop-filter:blur(6px);
+  opacity:0;visibility:hidden;transition:opacity .3s, visibility .3s;
+  padding:20px;overflow:hidden;
+}
+.heart-result.is-show{opacity:1;visibility:visible}
+.heart-result__img{
+  display:block;
+  max-width:min(60vw, 340px);
+  max-height:calc(100vh - 132px);
+  max-height:calc(100dvh - 132px);
+  border-radius:2px;
+  box-shadow:0 26px 56px -12px rgba(0,0,0,.78),0 8px 18px rgba(0,0,0,.5);
+  opacity:0;
+}
+.heart-result.is-show .heart-result__img{
+  animation:heartEject .66s cubic-bezier(.18,.86,.24,1) both,
+            heartDevelop 1.25s ease-out .2s both;
+}
+@keyframes heartEject{
+  0%{transform:translateY(64px) scale(.88) rotate(-1.6deg)}
+  58%{transform:translateY(-8px) scale(1.015) rotate(.3deg)}
+  80%{transform:translateY(3px) scale(.998) rotate(-.1deg)}
+  100%{transform:translateY(0) scale(1) rotate(0)}
+}
+@keyframes heartDevelop{
+  0%{opacity:0}20%{opacity:.16}42%{opacity:.42}66%{opacity:.72}100%{opacity:1}
+}
+.heart-result__tip{
+  margin:0;font-size:12px;letter-spacing:.1em;color:rgba(233,228,216,.62);
+}
+.heart-result.is-show .heart-result__tip{animation:heartRise .42s ease-out .52s both}
+
+/* 下载 / 再来一张（DOM 里有这个容器，骨架漏了样式） */
+.heart-result__acts{
+  display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;
+}
+.heart-result.is-show .heart-result__acts{animation:heartRise .42s ease-out .62s both}
+@keyframes heartRise{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)}}
+
+/* ============================================================
+   横屏提示：显隐由 heart_ui.js 写死在 style 上（flex / none）。
+   heart.html 末尾有一段豆包的最小兜底，加载顺序在 heart.css 之后，
+   所以这里必须用 #id.class 提高特异性才能压住它。
+   ★ 不写 display，避免把 js 的显隐覆盖掉。
+   ============================================================ */
+#rotateTip.heart-rotate{
+  z-index:80;
+  flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  padding:28px 24px;
+  background:radial-gradient(ellipse at 50% 40%,rgba(20,24,32,.94),rgba(7,9,14,.97) 70%);
+  backdrop-filter:blur(4px);
+  color:var(--ink);text-align:center;
+}
+#rotateTip .heart-rotate__icon{
+  margin:0;color:rgba(240,192,96,.82);opacity:1;
+  animation:heartTilt 2.8s ease-in-out infinite;
+  transform-origin:50% 50%;
+}
+@keyframes heartTilt{0%,100%{transform:rotate(0)}45%,60%{transform:rotate(-78deg)}75%{transform:rotate(0)}}
+#rotateTip .heart-rotate__title{margin:0;font-size:17px;letter-spacing:.16em;color:rgba(244,226,182,.92)}
+#rotateTip .heart-rotate__sub{margin:0;font-size:11.5px;letter-spacing:.06em;color:rgba(233,228,216,.48)}
+
+/* ---------- 竖屏 / 极窄横屏：改成上下排 ----------
+   别再写裸的 (max-width:720px)：667×375 这种"横屏但窄"会一起命中，
+   于是既按横屏算纸宽、又被排成竖列，纵向直接装不下（实测相纸顶上超出屏外 5px）。
+   横屏只有窄到 520 以下才值得改竖排。 */
+@media (orientation:portrait), (orientation:landscape) and (max-width:520px){
+  .heart-screen{flex-direction:column;justify-content:center;gap:16px}
+  .polaroid{--pw:min(86vw, 420px, calc((100vh - 250px) / .955));--pw:min(86vw, 420px, calc((100dvh - 250px) / .955))}
+  .polaroid{transform:rotate(-1deg)}
+  .polaroid.is-heart{transform:rotate(-.2deg)}
+  .heart-side{flex:none;width:100%;max-width:min(86vw, 420px);align-self:center;max-height:none;margin:0;padding:0}
+  .heart-hint{justify-content:center}
+  .heart-actions{flex-direction:row;width:100%;margin-top:14px}
+  .heart-actions .heart-btn{flex:1}
+  .heart-result__img{max-width:min(84vw, 320px)}
+}
+
+/* ---------- 横屏矮屏（390 / 375 高）：压紧，不留滚动 ---------- */
+@media (orientation:landscape) and (max-height:430px){
+  .heart-screen{gap:26px;padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  .polaroid{
+    /* 外援改：以前 40vw/320px 双封顶，844×390 时相框只占 ~349px 宽，
+       右边空一大块。现在让高度说了算（390 高能装下 ~371 的内容宽），
+       相框长大、信息列撑满剩余，整组居中。4:3 与白边比例未动。 */
+    --pw:min(48vw, 400px, calc((100vh - 36px) / .955));
+    --pw:min(48vw, 400px, calc((100dvh - 36px) / .955));
+  }
+  .heart-side{max-width:380px}
+  .heart-hint{padding:10px 13px 10px 11px}
+  .heart-hint__text{font-size:12.5px;line-height:1.5}
+  .heart-btn{padding:9px 15px;font-size:12px}
+  .heart-actions{gap:8px}
+  .heart-result{gap:10px;padding:14px}
+  .heart-result__img{max-width:min(42vw, 260px);max-height:calc(100vh - 116px);max-height:calc(100dvh - 116px)}
+  .heart-result__tip{font-size:11.5px}
+  .heart-result__acts{gap:10px}
+  #rotateTip .heart-rotate__title{font-size:15px}
+}
+
+/* ---------- 竖屏矮屏兜底（横屏提示出现时也别溢出） ---------- */
+@media (orientation:portrait) and (max-height:430px){
+  .polaroid{--pw:min(70vw, 260px, calc((100vh - 210px) / .955));--pw:min(70vw, 260px, calc((100dvh - 210px) / .955))}
+  .heart-btn{padding:9px 15px;font-size:12px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .polaroid__idleIcon{animation:none}
+  .polaroid.is-heart .polaroid__glow{animation:none;opacity:1}
+  .polaroid__glow::after{transition:none;opacity:1;transform:none}
+  .heart-hint.is-wait .heart-hint__dot{animation:none;opacity:.8}
+  .heart-hint.is-ok .heart-hint__dot::after{animation:none;opacity:0}
+  .heart-hint.is-warn{animation:none}
+  .heart-result.is-show .heart-result__img{animation:none;opacity:1}
+  .heart-result.is-show .heart-result__tip,
+  .heart-result.is-show .heart-result__acts{animation:none;opacity:1}
+  #rotateTip .heart-rotate__icon{animation:none}
+}
+
+/* ==========================================================================
+   嵌入版（v24，豆包代加 2027-01-01，千问复核后可整段重写）
+   --------------------------------------------------------------------------
+   这一页多了一个身份：被彩蛋第三页用 iframe 装进 #egg3Frame 里。
+   iframe 的尺寸是约 554×354（844×390 主机横屏下左半屏），
+   而上面所有规则都是按"独占一屏"写的，直接套进去就挤：
+   拍立得占掉 314px，右栏只剩 240 给提示和两个按钮，字会顶到边上。
+
+   记号由 js\heart_ui.js 挂：EMBED 为真时 <html> 加 .is-embed。
+   非嵌入时这一整段完全不生效，单开 heart.html 的老长相一点不变。
+
+   目标：不追求"填满"，只求"不挤"——把相框收到 240 出头，
+   右栏就有 250 往上了；同时把外边距压薄，因为父页已经给了一层 18px 的留白，
+   两层留白叠起来会显空。
+   ========================================================================== */
+html.is-embed .heart-screen{
+  width:100%;
+  gap:16px;
+  padding:12px;
+}
+html.is-embed .polaroid{
+  --pw:min(44vw, 300px, calc((100vh - 40px) / .955));
+  --pw:min(44vw, 300px, calc((100dvh - 40px) / .955));
+  transform:rotate(-1.1deg);          /* 父页里空间小，歪多了会显乱 */
+}
+html.is-embed .polaroid.is-heart{transform:rotate(-.25deg)}
+html.is-embed .heart-side{
+  min-width:150px;max-width:300px;
+  max-height:none;
+  padding:2px 0;
+}
+html.is-embed .heart-hint{
+  padding:8px 11px 8px 9px;
+  font-size:12px;
+}
+html.is-embed .heart-btn{
+  padding:9px 12px;
+  font-size:12px;
+}
+html.is-embed .heart-loadbar{margin-top:10px}
+/* 相纸层（存完那张）在 iframe 里也铺满，但别把圆角顶到边 */
+html.is-embed .heart-result{inset:0;border-radius:0}

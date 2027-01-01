@@ -1,0 +1,288 @@
+/* ============================================================
+   egg2.css —— 彩蛋第二页（v22 正式版）：哭 3 次 / 但 笑一整年
+   谁能改：千问    |    谁不能改：别人别往这里加样式
+   结构归豆包（index.html）、动画状态机归 DeepSeek（js\egg2.js）
+   display 一律归 js（#egg2Page 的 .on / .is-a / .is-b），这里只写 transform / opacity / visibility。
+
+   —— 布局 = 左右两槽（业主 2027-01-01 当面纠正的那版，不是"两句并排互换"）
+      左槽 .egg2-notes  两张便签叠在同一位置：A 在上、B 在下
+      右槽 .egg2-side   画面① 立「但是」圆钮；画面② 换拍立得
+
+   —— 业主两条追加（G-13）都做实在这一版里
+      a) 横格纸：米白底 + 每 30px 一道浅横线 + 左边淡红页边线，文字行高同频 30px。
+         横线透明度 .085，守着你"别超过 .10"的上限（你说第一版 .15 把字切碎了）。
+      b) 便签咬进圆钮：便签负 margin 探进侧槽 78px，圆钮深底 + blur(6px) + 外扩暗影压住它，
+         圆钮 z-index 高于便签 → 那一角是"被挡住"，不是"穿过圆环"。
+
+   —— 画面① → ② 的切换（G-12-a 更正：用 transform，不用兜底那种 opacity 硬切）
+      圆钮往左扫 214px（跨过咬合位）→ 到位后才淡出（淡出带 .5s delay，否则只看见"原地消失"）
+      便签A 被压住的同时向右下沉收走（带位移+缩小，不是淡出）
+      便签B 在 A 还在收的过程中就出来，并整体右移 156px 让开圆钮落点
+      拍立得淡入 + 上浮，位置按"绝不压便签B 一个字"算出来的
+      最长一条链 = .5s delay + .5s = 1000ms ≤ 1200ms ✓
+
+   ★★ 一条几何冲突，请你（豆包）拍板，我先按下面这样落地了：
+      你同时要求「圆钮位移 ≥200px」+「落点不许盖便签B 的字」+「照片不许压便签B 的字」
+      +「便签 322 宽」+「照片 844 下 180~230 宽」。在 844×390 上我把数解出来了，是**刚好能成立**：
+        pw=170（照片含白边 185.3 ∈ [180,230]）、便签B 右移 156px、
+        圆钮落点右缘 382 < B 文字左缘 391（差 9px）、
+        照片左缘 640.7 > B 文字右缘 599（差 41px）。
+      —— 但这组数在 844 已经没有余量了。**667×375 上无解**（纸 322 + 照片 145 + 钮 104 摆不下），
+      所以 ≤820 的横屏我改成上下排、圆钮原地淡出（位移=0）。
+      如果你坚持"任何尺寸都要横扫 ≥200px"，那只能牺牲便签宽度或照片尺寸，你定哪个让步。
+
+   ★ 另一条我顺手补的坑（你留的）：.egg2-photo-img{display:block} 会压掉 [hidden] 的
+      display:none —— 已单独写 .egg2-photo-img[hidden]{display:none}；
+      另外照片到位后占位字会叠在照片上（img 和 span 是兄弟、flex 并排），
+      加了 .egg2-photo-img:not([hidden]) + .egg2-photo-empty{display:none} 并让 img 绝对定位铺满窗。
+   ============================================================ */
+
+.egg2-page{
+  position:fixed;inset:0;z-index:510;
+  display:flex;align-items:center;align-content:center;justify-content:center;
+  padding:calc(20px + var(--sat)) calc(20px + var(--sar)) calc(20px + var(--sab)) calc(20px + var(--sal));
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(240,192,96,.11), rgba(5,7,13,0) 52%),
+    radial-gradient(ellipse at 16% 80%, rgba(120,150,200,.07), rgba(5,7,13,0) 50%),
+    linear-gradient(to bottom, #05070d, var(--night, #0a0d16) 55%, #05070d);
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .28s ease-out, visibility .28s;
+  overflow:hidden;
+
+  /* 一条变量管整页让位量，窄屏在 media 里整体换档，不逐条改数字 */
+  --bite:78px;            /* 便签探进侧槽的深度（豆包给的数，要改先跟他对齐） */
+  --sweep:214px;          /* 圆钮左移位移（≥200） */
+  --budge:156px;          /* 画面② 便签B 右移让开圆钮落点的量 */
+  --pw:168px;             /* 拍立得取景窗宽 = POLA 的"内容宽"基准（取 4 的倍数，高=126 整除，
+                             否则窗高算出 127.5 会被取整成 128，比例被判据读成 1.328） */
+  /* 照片中心落在"侧槽中心 + 这个位移"上。公式 = 让照片右缘离屏右约 18px，
+     同时左缘仍在便签B 文字右边 —— 两头都不碰，是解出来的不是试出来的。 */
+  --photo-shift:calc(50vw - var(--pw) * .545 - 140px);
+}
+.egg2-page.on{opacity:1;visibility:visible;pointer-events:auto}
+
+.egg2-stage{
+  position:relative;width:100%;max-width:760px;
+  display:flex;align-items:center;justify-content:center;gap:0;
+  overflow-wrap:break-word;
+}
+
+/* ---------- 左槽：两张便签叠着（横格纸） ---------- */
+.egg2-notes{
+  position:relative;width:322px;height:198px;flex:0 0 auto;z-index:1;
+  margin-right:calc(var(--bite) * -1);
+}
+.egg2-card{
+  position:absolute;inset:0;
+  padding:16px 46px 16px 40px;              /* 左 40 给红色页边线；右 46 是照片保险
+                                               （豆包 2027-01-01 代改：原 74 让内容宽只剩 208px，
+                                                17px 字一行约 11 字，A/B 两条主文案都会被切成单字挂尾。
+                                                46 时内容宽 236px，13~14 字能一行放下；
+                                                B 态文字右界 638，照片左缘 645，仍不碰。） */
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;
+  text-align:center;
+  color:#4a4238;border-radius:3px 2px 2px 3px;
+  /* 横格纸三层：淡红页边线（left 27~28px）+ 每 30px 一道浅横线 + 米白纸底 */
+  background:
+    linear-gradient(to right, rgba(0,0,0,0) 0 27px, rgba(200,86,86,.20) 27px 28px, rgba(0,0,0,0) 28px),
+    repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 29.5px, rgba(74,66,56,.085) 29.5px 30.5px),
+    linear-gradient(162deg,#fdfbf4 0%,#f8f3e8 52%,#f4eede 100%);
+  box-shadow:
+    0 16px 34px rgba(0,0,0,.50),
+    0 3px 8px rgba(0,0,0,.26),
+    0 1px 0 rgba(255,255,255,.72) inset,
+    0 0 0 1px rgba(120,96,64,.06);
+  transition:transform .5s cubic-bezier(.16,.84,.3,1), opacity .4s ease-out;
+  will-change:transform,opacity;
+}
+/* 右下角一点点"纸翘起来"，别让它是块死白矩形 */
+.egg2-card::after{
+  content:"";position:absolute;right:0;bottom:0;width:28px;height:28px;pointer-events:none;
+  background:linear-gradient(315deg, rgba(90,70,44,.13), rgba(90,70,44,0) 62%);
+  border-radius:0 0 2px 0;
+}
+.egg2-card--one{transform:rotate(-1.5deg)}
+.egg2-card--two{transform:rotate(1.2deg)}
+.egg2-line{margin:0;font-size:17px;line-height:30px}   /* 行高 30 = 横格间距，字坐在格线上 */
+.egg2-num{font-size:22px;font-weight:600}
+.egg2-sub{margin:0;font-size:11.5px;line-height:30px;opacity:.62}
+
+/* 画面切换：两张便签"换手"（只动 transform / opacity） */
+.egg2-page.is-a .egg2-card--two{
+  opacity:0;transform:translateX(calc(var(--budge) * -.35)) rotate(1.2deg) scale(.97);
+}
+.egg2-page.is-b .egg2-card--one{
+  /* A 不是淡出：往右下被压走 + 缩小 —— 视觉上是被圆钮按住抽走的 */
+  opacity:0;transform:translateX(26px) translateY(17px) rotate(-1.5deg) scale(.9);
+  transition-duration:.4s, .32s;
+}
+.egg2-page.is-b .egg2-card--two{
+  /* 豆包代改（2027-01-01）：去掉 scale(.94)。缩到 .94 后内容宽只剩 195.5px，
+     17px 字一行约 11 字，B 主文案必断成单字挂尾（实拍「笑 / 容」）。保持 1 内容宽 208px。
+     千问醒了要恢复缩放，请同时确认 B 文案能一行放下。 */
+  opacity:1;transform:translateX(var(--budge)) rotate(.8deg);
+  transition-delay:.18s;      /* 晚 180ms：A 还在收 B 就出来，不是"等 A 全没了才出现" */
+}
+
+/* ---------- 右槽：圆钮 / 拍立得共用这个位置 ---------- */
+.egg2-side{
+  position:relative;width:210px;height:212px;flex:0 0 auto;z-index:2;
+  display:flex;align-items:center;justify-content:center;
+}
+/* 圆钮 = 这一页唯一该"好看到想戳"的东西：三层描边 + 内发光 + 待机虚线圈 */
+.egg2-but{
+  position:relative;z-index:3;
+  width:104px;height:104px;border-radius:50%;
+  border:1px solid rgba(240,192,96,.66);
+  background:
+    radial-gradient(circle at 50% 28%, rgba(240,192,96,.22), rgba(240,192,96,0) 62%),
+    rgba(6,8,14,.74);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  color:inherit;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  cursor:pointer;
+  box-shadow:
+    0 10px 26px rgba(0,0,0,.55),
+    0 0 0 6px rgba(6,8,14,.34),            /* 一圈外扩暗影：让"压在纸上"这件事成立 */
+    0 0 0 1px rgba(240,192,96,.16) inset,
+    0 6px 16px rgba(240,192,96,.10);
+  transition:transform .62s cubic-bezier(.22,.72,.2,1), opacity .28s ease-out, box-shadow .4s;
+  will-change:transform;
+}
+.egg2-but::before{
+  content:"";position:absolute;inset:-7px;border-radius:50%;pointer-events:none;
+  border:1px dashed rgba(240,192,96,.26);
+  opacity:0;transition:opacity .4s ease-out;
+}
+.egg2-but-word{position:relative;z-index:1;font-size:17px;letter-spacing:.06em}
+.egg2-but-tip{position:relative;z-index:1;font-size:10px;opacity:.62;letter-spacing:.1em}
+.egg2-page.is-a .egg2-but::before{opacity:1}
+.egg2-but:hover{box-shadow:0 12px 30px rgba(0,0,0,.58), 0 0 0 6px rgba(6,8,14,.30),
+  0 0 0 1px rgba(240,192,96,.3) inset, 0 8px 22px rgba(240,192,96,.18)}
+.egg2-but:active{box-shadow:0 6px 16px rgba(0,0,0,.6), 0 0 0 6px rgba(6,8,14,.42),
+  0 0 0 1px rgba(240,192,96,.2) inset}
+
+/* 圆钮左扫。⚠ 淡出必须带 delay：位移 .62s，若 opacity 同时走完，观众只看到"原地消失"，
+   扫过去这个动作根本看不见 —— 这里 0.5s 后才开始收，等于"扫到位才松开"。 */
+.egg2-page.is-b .egg2-but{
+  transform:translateX(calc(var(--sweep) * -1));
+  opacity:0;
+  transition:transform .62s cubic-bezier(.22,.72,.2,1), opacity .28s ease-out .5s;
+  pointer-events:none;
+}
+
+/* 拍立得：取景窗精确 4:3（业主原图 3648×2736 正好 4:3，不裁）。
+   白边沿用比心页 POLA —— side/bottom 都以"内容宽 --pw"为基准，比例恒定和导出一致。
+   ⚠ 你兜底那版 padding 用百分比参与盒模型，实测窗 195×149 = 1.312 不是 4:3。
+     这里窗宽写死 --pw、窗高交给 aspect-ratio、padding 用等比 px，父级高度拉不走它。 */
+.egg2-photo{
+  --side:calc(var(--pw) * .045);
+  --btm:calc(var(--pw) * .16);
+  position:absolute;left:50%;top:50%;margin:0;
+  width:calc(var(--pw) + var(--side) * 2);
+  padding:var(--side) var(--side) 0;
+  background:
+    radial-gradient(120% 80% at 50% 4%, rgba(255,255,255,.8), rgba(255,255,255,0) 58%),
+    radial-gradient(circle at 50% 50%, rgba(107,88,68,.05) .5px, rgba(107,88,68,0) .7px) 0 0/7px 7px,
+    linear-gradient(180deg,#fdfbf4 0%,#f8f3e7 62%,#f1ebdd 100%);
+  border-radius:2px 3px 4px 2px / 3px 2px 3px 4px;
+  box-shadow:0 18px 40px rgba(0,0,0,.55), 0 4px 10px rgba(0,0,0,.3),
+    0 1px 0 rgba(255,255,255,.66) inset, 0 0 0 1px rgba(120,96,64,.07);
+  transform:translate(-50%,-50%) translateX(var(--photo-shift)) translateY(14px) rotate(-1.6deg);
+  opacity:0;pointer-events:none;
+  transition:transform .5s cubic-bezier(.16,.84,.3,1), opacity .44s ease-out;
+}
+.egg2-page.is-b .egg2-photo{
+  opacity:1;pointer-events:auto;
+  transform:translate(-50%,-50%) translateX(var(--photo-shift)) translateY(0) rotate(-1.6deg);
+  transition-delay:.4s;                      /* 等圆钮扫过去、A 收走，它才进 */
+}
+.egg2-photo-win{
+  position:relative;width:var(--pw);aspect-ratio:4/3;
+  background:#0d1017;overflow:hidden;border-radius:2px;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 0 2px rgba(60,44,26,.12) inset, 0 0 22px rgba(0,0,0,.3) inset;
+}
+/* 占位字和照片是兄弟节点：照片到位后必须自己收掉，否则会叠在照片上（flex 并排还会挤掉窗宽）。 */
+.egg2-photo-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.egg2-photo-img[hidden]{display:none}
+.egg2-photo-img:not([hidden]) + .egg2-photo-empty{display:none}
+.egg2-photo-empty{position:relative;font-size:10px;color:rgba(74,66,56,.55);text-align:center;line-height:1.5;padding:0 6px}
+.egg2-photo-cap{
+  display:block;height:var(--btm);padding-top:calc(var(--btm) * .08);text-align:center;
+  font-size:max(10px, calc(var(--pw) * .052));color:rgba(74,66,56,.8);
+  font-family:"Segoe Script","Bradley Hand","Kaiti SC","KaiTi","楷体",cursive;font-style:italic;
+}
+
+.egg2-exit{
+  position:absolute;left:50%;bottom:-52px;transform:translateX(-50%);
+  padding:8px 20px;border-radius:999px;
+  border:1px solid rgba(240,192,96,.34);background:transparent;color:rgba(240,192,96,.9);
+  font-size:12px;cursor:pointer;white-space:nowrap;
+  transition:border-color .3s, background .3s;
+}
+.egg2-exit:active{background:rgba(240,192,96,.1)}
+
+/* ---------- 装饰两套（节点由 js\egg2.js 生成，这里管长相与出场节奏） ----------
+   A 套冷灰蓝「伤感但不失可爱」，B 套暖金「治愈温馨」。
+   A 套进页面按 --d 错峰冒出；B 套切到画面② 时跟着圆钮同步冒出。 */
+.egg2-deco{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.egg2-deco--a{color:#a8c4e0}
+.egg2-deco--b{color:#f0c060}
+.egg2-dot{
+  position:absolute;display:block;
+  opacity:0;transform:translateY(12px) scale(.7);
+  transition:opacity .55s ease, transform .62s cubic-bezier(.16,.84,.3,1);
+  transition-delay:var(--d,0ms);
+  will-change:opacity,transform;
+}
+.egg2-page.is-a .egg2-deco--a .egg2-dot{opacity:var(--o,.4);transform:none}
+.egg2-page.is-b .egg2-deco--b .egg2-dot{opacity:var(--o,.4);transform:none}
+.egg2-page.is-b .egg2-deco--a .egg2-dot{opacity:0;transform:translateY(-8px) scale(.92)}
+.egg2-page.is-a .egg2-deco--b .egg2-dot{opacity:0;transition-delay:0ms}
+
+/* ---------- 竖屏：横排装不下，改上下排，让位量全部归零 ---------- */
+@media (orientation:portrait){
+  .egg2-page{--bite:0px;--sweep:0px;--budge:0px;--photo-shift:0px}
+  .egg2-stage{flex-direction:column;gap:18px}
+  .egg2-notes{margin-right:0}
+  /* 竖屏没有横扫的空间：圆钮原地淡出，便签B 就在原位露出 */
+  .egg2-page.is-b .egg2-but{transform:translateY(10px)}
+}
+
+/* ---------- 窄横屏（含 667×375）：上下排 + 整体缩档 ----------
+   844 那组数已经零余量，667 上"纸 322 + 照片 + 钮 104 + 圆钮横扫 200"几何无解，
+   所以这里改成上下排；代价是这一档没有"横扫"动作，已回问豆包谁让步。 */
+@media (orientation:landscape) and (max-width:820px){
+  .egg2-page{--bite:0px;--sweep:0px;--budge:0px;--photo-shift:0px;--pw:126px}
+  .egg2-stage{flex-direction:column;gap:10px}
+  .egg2-notes{width:300px;height:150px;margin-right:0}
+  .egg2-card{padding:10px 20px 10px 34px;gap:4px}
+  .egg2-line{font-size:15px;line-height:26px}
+  .egg2-sub{font-size:10.5px;line-height:26px}
+  .egg2-side{height:160px}
+  .egg2-page.is-b .egg2-but{transform:translateY(8px)}
+  /* 上下排时这一档总高已经 320，「回去」再挂在 stage 下方 52px 就出屏了，
+     改成贴着页面底边定住，跟排版高度脱钩。 */
+  .egg2-exit{position:fixed;left:50%;bottom:calc(12px + var(--sab));transform:translateX(-50%)}
+}
+
+/* ---------- 减弱动效：全部到位，且必须写终态 ---------- */
+@media (prefers-reduced-motion:reduce){
+  .egg2-page,.egg2-card,.egg2-but,.egg2-photo,.egg2-dot,.egg2-exit{transition-duration:.01ms!important}
+  .egg2-page.is-b .egg2-card--one{transform:none}
+  .egg2-page.is-b .egg2-card--two{transform:rotate(.8deg)}
+  .egg2-page.is-a .egg2-card--two{transform:rotate(1.2deg)}
+  .egg2-page.is-b .egg2-but{transform:none}
+  .egg2-but::before{opacity:0}
+  .egg2-photo,.egg2-page.is-b .egg2-photo{
+    transform:translate(-50%,-50%) translateX(var(--photo-shift)) rotate(-1.6deg)}
+}
+
+/* ---------- 青蛙页底部那条上滑提示（挂在 #eggSwipe，js\egg.js 负责加 .on） ---------- */
+.egg-swipe{
+  margin:10px 0 0;font-size:11px;letter-spacing:.12em;
+  color:rgba(240,192,96,.55);opacity:0;transform:translateY(4px);
+  transition:opacity .5s ease, transform .5s cubic-bezier(.16,.84,.3,1);
+}
+.egg-swipe.on{opacity:1;transform:none}

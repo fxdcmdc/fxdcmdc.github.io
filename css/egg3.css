@@ -1,0 +1,261 @@
+/* ==========================================================================
+   css\egg3.css —— 彩蛋第三页（v24）：比心拍立得 + 礼物盒
+   归：千问（本版是豆包的兜底稿，千问接着美化，改到你自己满意为止）
+
+   兜底稿的原则：先把"能用"钉住 —— 844×390 横屏不出滚动、不出溢出、
+   iframe 里的取景窗不被裁掉、礼物盒不压住相纸。好看的部分留给千问。
+
+   状态类（由 js\egg3.js 挂，别另发明）：
+     .egg3-page.on        整页可见
+     .egg3-page.is-gift   礼物盒已出现
+     .egg3-page.is-card   纸已升起
+   ========================================================================== */
+
+/* ---------- 整页 ---------- */
+.egg3-page{
+  position:fixed;inset:0;z-index:530;         /* 必须高于 egg2 的 510，否则被第二页盖住 */
+  display:flex;align-items:center;justify-content:center;
+  padding:calc(18px + var(--sat)) calc(18px + var(--sar)) calc(18px + var(--sab)) calc(18px + var(--sal));
+  background:
+    radial-gradient(ellipse at 32% 34%, rgba(240,192,96,.10), rgba(5,7,13,0) 56%),
+    radial-gradient(ellipse at 82% 78%, rgba(120,150,200,.06), rgba(5,7,13,0) 52%),
+    linear-gradient(to bottom, #05070d, var(--night, #0a0d16) 55%, #05070d);
+  opacity:0;visibility:hidden;pointer-events:none;
+  /* 转场（v24）：业主说"哭和笑那页之后要加个转场"。
+     做法是"同一空间往前半步"——整页从 0.985 推近到 1，配 0.42s 缓出。
+     不许用白闪/白横条（4500ms 那条白横条是历史返工证据）。 */
+  transform:scale(.985);
+  transition:opacity .42s ease-out, transform .42s cubic-bezier(.22,.61,.36,1), visibility .42s;
+  overflow:hidden;
+}
+.egg3-page.on{
+  opacity:1;visibility:visible;pointer-events:auto;
+  transform:scale(1);
+}
+
+/* ---------- 舞台：左取景 / 右小贴士 ---------- */
+.egg3-stage{
+  position:relative;
+  width:100%;max-width:820px;height:100%;
+  display:flex;align-items:stretch;justify-content:center;
+  gap:18px;
+}
+
+/* ---------- 左：比心 iframe ----------
+   iframe 里跑的是 heart.html 整页，它自带黑底和圆角相框。
+   这里只负责给它一个干净的"取景洞"，不再套第二层边框（会显脏）。 */
+.egg3-cam{
+  position:relative;flex:1 1 auto;min-width:0;
+  border-radius:16px;overflow:hidden;
+  background:#07090f;
+  /* 原来这里还有一圈 inset 白色 ring，实拍发现它在 iframe 右边缘画出一条硬线，
+     和右侧留白一起把整页切成两块面板。去掉 ring，只留外投影。 */
+  box-shadow:0 18px 46px rgba(0,0,0,.46);
+}
+.egg3-frame{
+  display:block;width:100%;height:100%;border:0;
+  background:#07090f;
+}
+
+/* ---------- 右：那句小贴士 ---------- */
+.egg3-tip{
+  flex:0 0 236px;
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  gap:10px;padding-left:4px;
+}
+.egg3-tip__line{
+  margin:0;
+  font-size:18px;line-height:1.5;letter-spacing:.03em;
+  color:#f4e6c8;
+  text-shadow:0 0 18px rgba(240,192,96,.22);
+}
+.egg3-tip__sub{
+  margin:0;
+  font-size:12px;line-height:1.6;letter-spacing:.06em;
+  color:rgba(244,230,200,.52);
+  transition:opacity .3s ease;
+}
+/* js\egg3.js 收到 heart:ready 时挂 .is-live：相机起来了，副标题让位 */
+.egg3-tip.is-live .egg3-tip__sub{opacity:.28}
+
+/* ---------- 礼物盒 ----------
+   这里踩过一个坑，记下来免得再犯：最早把 .egg3-gift 做成铺满左半屏的绝对层，
+   is-show 一加 pointer-events:auto，整个取景窗就都被它吞了手势，
+   里面「关相机」「保存这张」全点不动。所以现在：
+     · 容器永远 pointer-events:none（不碰 iframe）
+     · 只让盒盖本身 auto
+   另外 is-gift 时取景块要让位 —— 业主的意思是"存下来之后盒子跳出来"，
+   那是盒子接管这一页，不是盒子叠在取景窗上。 */
+.egg3-gift{
+  position:absolute;left:0;right:0;top:0;bottom:0;   /* 全页居中，盒子和纸都在正中 */
+  pointer-events:none;                        /* 关键：永远不吞手势 */
+}
+.egg3-gift.is-show .egg3-gift__box{pointer-events:auto}
+
+/* 让位：不缩宽度，只把取景窗压暗成"背景里的那张"。
+   踩过的坑：早先想过把取景块 flex-basis 缩到 34%，结果 iframe 从 554×354
+   被挤成 206×325 的竖长条，里面 heart 页切到竖屏布局，还误弹了「把手机横过来」。
+   iframe 的宽高比不能随便动，所以只改透明度和饱和度。 */
+.egg3-page.is-gift .egg3-cam{
+  opacity:.26;
+  filter:saturate(.55);
+  transform:scale(.97);
+  transition:opacity .5s ease, filter .5s ease, transform .5s cubic-bezier(.22,.7,.3,1);
+}
+.egg3-page.is-gift .egg3-tip{
+  opacity:0;
+  transition:opacity .3s ease;
+}
+
+.egg3-gift__say{
+  position:absolute;left:50%;top:26px;transform:translateX(-50%) translateY(8px);
+  margin:0;width:max-content;max-width:96%;
+  font-size:13px;line-height:1.5;letter-spacing:.04em;text-align:center;
+  color:rgba(244,230,200,.86);
+  background:rgba(10,13,22,.72);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  padding:7px 15px;border-radius:999px;
+  border:1px solid rgba(240,192,96,.18);
+  opacity:0;transition:opacity .34s ease .12s, transform .34s ease .12s;
+}
+.egg3-gift.is-show .egg3-gift__say{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* 盒体：黑金 + 一条竖丝带。点击就是盒盖 #giftLid。 */
+.egg3-gift__box{
+  position:absolute;left:50%;bottom:30px;transform-origin:center bottom;
+  width:118px;height:86px;margin-left:-59px;
+  border:0;padding:0;cursor:pointer;
+  border-radius:8px;
+  background:linear-gradient(160deg, #1a1d27, #0d1017 62%);
+  box-shadow:
+    0 14px 30px rgba(0,0,0,.55),
+    inset 0 1px 0 rgba(255,255,255,.08),
+    inset 0 0 0 1px rgba(240,192,96,.20);
+  /* 出现：从底下顶上来 + 轻微过冲（不用弹簧曲线，会显得廉价） */
+  transform:translateY(34px) scale(.92);
+  opacity:0;
+  transition:transform .46s cubic-bezier(.2,.7,.3,1.06), opacity .38s ease;
+}
+.egg3-gift.is-show .egg3-gift__box{transform:translateY(0) scale(1);opacity:1}
+
+/* 盒盖（就是按钮本身的上半部分）——用 ::before 画一条盖子缝 + 掀盖时的抬起 */
+.egg3-gift__box::before{
+  content:"";position:absolute;left:-6px;right:-6px;top:-9px;height:22px;
+  border-radius:6px;
+  background:linear-gradient(160deg, #232734, #141822 70%);
+  box-shadow:0 4px 12px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.10),
+             inset 0 0 0 1px rgba(240,192,96,.24);
+  transform-origin:left center;
+  transition:transform .40s cubic-bezier(.3,.8,.4,1), opacity .3s;
+}
+.egg3-gift.is-open .egg3-gift__box::before{
+  transform:rotate(-24deg) translate(-16px, -14px);
+  opacity:.55;
+}
+/* 竖丝带 */
+.egg3-gift__ribbon{
+  position:absolute;left:50%;top:-9px;bottom:0;width:14px;transform:translateX(-50%);
+  background:linear-gradient(to bottom, rgba(240,192,96,.92), rgba(206,150,58,.78));
+  opacity:.9;
+}
+.egg3-gift__ribbon::after{
+  content:"";position:absolute;left:-13px;top:-13px;width:40px;height:18px;
+  border-radius:50%;
+  background:radial-gradient(ellipse at 50% 50%, rgba(240,192,96,.85), rgba(240,192,96,0) 70%);
+}
+.egg3-gift.is-open .egg3-gift__ribbon{opacity:.35}
+
+/* ---------- 那张纸 ----------
+   沿用彩蛋第二页的横格纸语言（米白 + 淡横线 + 左侧淡红页边线），
+   让人一看就觉得"还是同一个人写的"。 */
+.egg3-card{
+  position:absolute;left:50%;bottom:110px;
+  width:286px;margin-left:-143px;
+  transform:translateY(84px) scale(.94);
+  opacity:0;pointer-events:none;
+  padding:18px 22px 20px 34px;
+  border-radius:4px;
+  background-color:#f3ece0;
+  background-image:
+    repeating-linear-gradient(to bottom,
+      rgba(74,66,56,.085) 0 1px, transparent 1px 30px);
+  background-position:0 22px;
+  box-shadow:0 18px 40px rgba(0,0,0,.5), inset 0 0 0 1px rgba(120,100,70,.12);
+  transition:transform .46s cubic-bezier(.22,.7,.3,1), opacity .34s ease;
+}
+/* 左侧淡红页边线 */
+.egg3-card::before{
+  content:"";position:absolute;left:22px;top:12px;bottom:12px;width:1px;
+  background:rgba(200,86,86,.22);
+}
+.egg3-card.is-show{
+  opacity:1;
+  transform:translateY(0) scale(1);
+}
+.egg3-card__text{
+  margin:0;
+  font-size:14px;line-height:30px;                   /* 30px 与横线间距对齐，字才坐在线上 */
+  color:#4a4238;letter-spacing:.02em;
+  white-space:pre-wrap;
+}
+.egg3-card__sign{
+  margin:6px 0 0;
+  font-size:11px;letter-spacing:.12em;
+  color:rgba(74,66,56,.52);
+  text-align:right;
+}
+
+/* ---------- 回去 ---------- */
+.egg3-exit{
+  position:absolute;right:0;bottom:0;
+  padding:7px 13px;
+  font-size:11px;letter-spacing:.12em;
+  color:rgba(244,230,200,.6);
+  background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.10);
+  border-radius:999px;cursor:pointer;
+  transition:color .2s, border-color .2s, background .2s;
+}
+.egg3-exit:hover{color:rgba(244,230,200,.92);border-color:rgba(240,192,96,.34);background:rgba(240,192,96,.10)}
+
+/* ==========================================================================
+   跨页补丁：第二页左下那颗「回去」在画面② 会变成「还有一份礼物」
+   （文案切换在 js\egg2.js 末尾，豆包代加的那段）。
+   这里只管它变身之后长什么样：字变长到 6 个，得给它一点横向富余，
+   并且点上去要像个"往前走"的按钮，不是灰扑扑的退出键。
+   注意 right 是钉住的，宽度变大向左长，不会跑出屏幕。
+   ========================================================================== */
+.egg2-exit.is-next{
+  color:#f4e6c8;
+  border-color:rgba(240,192,96,.42);
+  background:rgba(240,192,96,.12);
+  letter-spacing:.06em;
+}
+.egg2-exit.is-next:hover{
+  background:rgba(240,192,96,.2);
+  border-color:rgba(240,192,96,.6);
+}
+
+@media (max-width:820px){
+  .egg3-stage{gap:12px}
+  .egg3-tip{flex:0 0 176px}
+  .egg3-tip__line{font-size:15px}
+  .egg3-tip__sub{font-size:10.5px}
+  .egg3-gift__box{width:96px;height:70px;margin-left:-48px;bottom:22px}
+  .egg3-gift__say{top:18px;font-size:11px;padding:6px 11px}
+  .egg3-card{width:240px;margin-left:-120px;bottom:88px;padding:14px 16px 16px 28px}
+  .egg3-card::before{left:18px}
+  .egg3-card__text{font-size:12.5px;line-height:28px}
+  .egg3-card{background-image:repeating-linear-gradient(to bottom, rgba(74,66,56,.085) 0 1px, transparent 1px 28px)}
+}
+
+/* 竖屏：不要求好用（这一页以横屏为主形态，开局就有横屏提示层兜着），
+   但至少要不出滚动、不把 iframe 挤成一条。 */
+@media (orientation:portrait){
+  .egg3-stage{flex-direction:column;gap:14px}
+  .egg3-cam{flex:1 1 auto;min-height:0}
+  .egg3-tip{flex:0 0 auto;align-items:center;justify-content:flex-start;padding:0}
+  .egg3-gift{left:0}
+  .egg3-page.is-gift .egg3-cam{flex:1 1 auto}
+  .egg3-gift__say{white-space:normal;text-align:center;max-width:78vw}
+}

@@ -1,0 +1,605 @@
+/* ============================================================
+   egg.css —— 彩蛋开场四段 + 彩蛋第一页
+   谁建的：豆包（v17 骨架，只保证「能跑、位置对、动效不崩」）
+   谁精修：千问（视觉全归她，改完在交接_3里写清动了哪几条）
+   依赖：scene.css 的 :root 变量（--app-h / --night / --gold / --ember / --sab 等）
+   结构（跟 index.html 里的 DOM 一字对应，别改名）：
+     .egg-open (#eggOpen)
+       #eggPowder      粉（canvas，DeepSeek 画）
+       #eggBokeh       散焦光斑（i ×14，15~18 我预留了规则等豆包加 <i>）
+       #eggStar        那颗从天边斜冲进来的星（svg）
+       #eggWhite       白闪 / 过曝
+     .egg-page (#eggPage)   彩蛋第一页
+
+   ------------------------------------------------------------
+   千问精修 v17（2026-12-31 23:35）：backdrop 收到 6px、光斑进 40~180 区间、
+   will-change 挪进 .on、::before 补拖光、白闪 180ms/峰.85、抖 ±5px/60ms、
+   切页单独一次过曝、标题防裁、退出键热区 44、减弱动效退化、≤420 高再收一档。
+   全文见交接_3【C 更新 · 23:42】。
+
+   千问精修 v18（2026-12-31 24:05，照业主原话「天边飞来一颗星星，把这些闪粉撞开、
+   洒满屏幕。然后那个散焦、大光圈大一点，把这个屏幕镜头给遮盖，让它转场进入下一页」）
+     1. 星轨迹：垂直下落 → 从左上「天边」斜冲进来。
+        起点 translate(-70vw, -210px)：三档屏（横 96/114 高、竖 192 高）实测容器底
+        分别在 -114 / -96 / -18px，全部真在屏外，不是「露半截」。
+        （豆包【G】给的 -22vw/-18vh 我算过：844 宽时星右边缘仍在 +33px，没出屏，
+          看着是「从画面里冒出来」而不是「从天边飞来」。）
+        弧线用 6 帧采样近似（水平 p=1-(1-u)² 先快后慢、垂直 p=u² 先慢后快），
+        比在一条 keyframes 上叠两种 easing 更可控，也不用改 DOM 拆两层。
+        整体 rotate(-28deg)：尾迹指向左上、星头指向右下，跟飞行方向一致。
+     2. 落点那一帧 opacity 保持 1（v17.1 那个坑），淡出仍靠 js 的 .gone，
+        且 .gone 的 transform 与 100% 帧一字对齐，交接处不跳帧。
+     3. 散焦：--sc 上限 1.8 → 3.4（直径 91 → 326px），blur 死守 6px。
+        重排 14 块，中间 -14vw/+15vw 那两块给到最大 3.4（原来中间是空的，转场露馅）。
+        15~18 的规则我先写好，豆包在 index.html 补 <i> 就生效，不补也不报错。
+     4. 铺满时刻：豆包【G】写「2800ms」，但 egg.js 是 bokehOn 2640 → bokehFull 2800，
+        只有 160ms，14 块 160ms 内铺满会像「闪一下」不像「镜头推近」。
+        我按「必须在 fadeOut(3600) 之前铺满、又不像闪现」定 600ms 动画 + 最大 200ms 错峰
+        = 绝对 3440ms 铺满。要改只改 .egg-bokeh.on i 的 duration 和 --d 两处。
+     5. 过曝：eggBlow 峰 .92 → .96，480 → 560ms（切页那一瞬整屏要白透）。
+     6. 减弱动效分支：星不再飞，直接落在 62% 处淡入（原来退化时星停在起点位移上，
+        等于整颗星看不见，只剩 bokeh —— 那是个隐性退化 bug）。
+   ============================================================ */
+
+/* ============ 开场层 ============ */
+.egg-open{
+  position:fixed;inset:0;
+  z-index:400;                       /* 压在 toast(80)/面板(60) 之上；#rotate 由我提到 700，仍在它上面 */
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .26s ease;
+  /* 6px 是任务书【四】的硬上限。既要压住首屏大字，又要让底下的烟花化成一片虚影
+     —— 业主说的「大光圈拍出来那种散焦」就是这层的意思。 */
+  background:radial-gradient(ellipse at 50% 42%, rgba(10,12,20,.74), rgba(2,3,7,.95) 62%);
+  backdrop-filter:blur(6px);
+  -webkit-backdrop-filter:blur(6px);
+  overflow:hidden;
+}
+.egg-open.on{opacity:1;visibility:visible;pointer-events:auto}
+/* v19 轻转场（替换豆包【兜底 3】）：out 阶段开场层**不淡出**。
+   一淡出，首屏的「新年好 / 二〇二七 / 向上滑动」就会在转场那 450ms 里整块露回来，
+   观感变成「先回首页再翻页」，跟业主说的「小小的动画过渡到彩蛋页」正好相反。
+   让它继续压着（backdrop-filter 还在糊首屏），换页交给 .egg-page 的黑底盖上来。 */
+.egg-open.out{opacity:1;transition:none}
+
+#eggPowder{
+  position:absolute;inset:0;width:100%;height:100%;
+  pointer-events:none;
+  /* 任务书【四】：不许给 canvas 加 filter。这里也不加 opacity 过渡，
+     粉的亮与灭全由 js\fx_powder.js 自己控。 */
+}
+
+/* ============ 散焦光斑（重头戏：要把镜头盖住）============ */
+.egg-bokeh{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.egg-bokeh i{
+  position:absolute;left:50%;top:50%;
+  width:96px;height:96px;margin:-48px 0 0 -48px;
+  border-radius:50%;
+  background:radial-gradient(circle, rgba(255,228,178,.66) 0%, rgba(255,196,126,.3) 46%, rgba(255,170,90,0) 72%);
+  filter:blur(6px);                  /* 上限定死 6px，再大会糊出一圈黑边脏斑（业主红线） */
+  opacity:0;
+  transform:translate(0,0) scale(.2);
+  /* --k 尺寸系数 / --kx --ky 位移系数：手机上是 1（下面各块的值就是按手机算的），
+     桌面 1280x720 面积是手机的 2.8 倍，同样 14 块就盖不满（实测只有 40%），
+     由下面的宽屏 media 统一放大，不动上面那 18 条数值。 */
+  --k:1;--kx:1;--ky:1;
+}
+.egg-bokeh.on i{
+  will-change:transform,opacity;     /* 只在开播那 0.8 秒提合成层，静置时不常驻 */
+  animation:eggBokeh 600ms cubic-bezier(.16,.78,.24,1) forwards;
+  animation-delay:var(--d,0ms);
+}
+@keyframes eggBokeh{
+  0%{opacity:0;transform:translate(0,0) scale(.2)}
+  18%{opacity:var(--op,.6)}
+  100%{opacity:var(--op,.6);transform:translate(calc(var(--tx,0) * var(--kx,1)),calc(var(--ty,0) * var(--ky,1))) scale(calc(var(--sc,1.5) * var(--k,1)))}
+}
+
+/* v18 排布：四角 4 块最大最先出发 → 四边中点 4 块 → 中间 6 块压后但给最大号。
+   最大 96×3.4=326px，最小 96×2.2=211px（v17 最小是 91px，中间那块只有 91 才导致「中间空」）。
+   --d 最大 200ms + 600ms = 800ms → 绝对 3440ms 铺满，早于 egg.js 的 fadeOut(3600)。
+   注意 9~14 这几块中心落在 ±26vw / ±20vh 内，是专门盖中间那块的。 */
+.egg-bokeh i:nth-child(1){--tx:-42vw;--ty:-28vh;--sc:3.2;--op:.55;--d:0ms}
+.egg-bokeh i:nth-child(2){--tx:42vw; --ty:-30vh;--sc:3.0;--op:.52;--d:25ms}
+.egg-bokeh i:nth-child(3){--tx:-43vw;--ty:28vh; --sc:2.9;--op:.50;--d:50ms}
+.egg-bokeh i:nth-child(4){--tx:43vw; --ty:29vh; --sc:3.2;--op:.55;--d:15ms}
+/* 5/6 号：竖屏（844 高）时 ±38vh 不会被切，保持原来的铺开量（收到 32vh 会让两块挤向中心，
+   实测竖屏覆盖率从 80.6% 掉到 73.6%）。横屏矮屏那一档另开一条收紧，见下面的 landscape media。 */
+.egg-bokeh i:nth-child(5){--tx:-20vw;--ty:-38vh;--sc:2.6;--op:.48;--d:95ms}
+.egg-bokeh i:nth-child(6){--tx:20vw; --ty:38vh; --sc:2.5;--op:.46;--d:120ms}
+.egg-bokeh i:nth-child(7){--tx:-52vw;--ty:2vh;  --sc:2.7;--op:.48;--d:70ms}
+.egg-bokeh i:nth-child(8){--tx:52vw; --ty:-2vh; --sc:2.7;--op:.48;--d:110ms}
+.egg-bokeh i:nth-child(9){--tx:-14vw;--ty:-10vh;--sc:3.4;--op:.52;--d:170ms}
+.egg-bokeh i:nth-child(10){--tx:15vw;--ty:11vh; --sc:3.4;--op:.52;--d:200ms}
+.egg-bokeh i:nth-child(11){--tx:2vw; --ty:-20vh;--sc:2.3;--op:.44;--d:45ms}
+.egg-bokeh i:nth-child(12){--tx:-25vw;--ty:14vh;--sc:2.4;--op:.45;--d:140ms}
+.egg-bokeh i:nth-child(13){--tx:26vw;--ty:-15vh;--sc:2.4;--op:.45;--d:130ms}
+.egg-bokeh i:nth-child(14){--tx:4vw; --ty:18vh; --sc:2.2;--op:.42;--d:190ms}
+/* —— 以下 4 条是预留：index.html 里现在只有 14 个 <i>（HTML 归豆包），
+      他补上第 15~18 块就自动生效，不补也不会报错。补了中间会更严实。 —— */
+.egg-bokeh i:nth-child(15){--tx:-8vw;--ty:25vh; --sc:2.8;--op:.46;--d:190ms}
+.egg-bokeh i:nth-child(16){--tx:9vw; --ty:-26vh;--sc:2.8;--op:.46;--d:195ms}
+.egg-bokeh i:nth-child(17){--tx:-34vw;--ty:-6vh;--sc:2.6;--op:.44;--d:180ms}
+.egg-bokeh i:nth-child(18){--tx:33vw;--ty:6vh;  --sc:2.6;--op:.44;--d:200ms}
+
+/* 淡粉 / 冷白各三块，别十几块全一个色 —— 真镜头的散焦一定偏色 */
+.egg-bokeh i:nth-child(5),
+.egg-bokeh i:nth-child(10),
+.egg-bokeh i:nth-child(13){
+  background:radial-gradient(circle, rgba(255,208,222,.54) 0%, rgba(255,172,192,.24) 48%, rgba(255,150,180,0) 72%);
+}
+.egg-bokeh i:nth-child(8),
+.egg-bokeh i:nth-child(11),
+.egg-bokeh i:nth-child(6){
+  background:radial-gradient(circle, rgba(228,242,255,.54) 0%, rgba(192,218,255,.22) 48%, rgba(170,200,255,0) 72%);
+}
+
+/* ============ 那颗从天边斜冲进来的星 ============ */
+.egg-star{
+  position:absolute;left:50%;top:0;
+  width:128px;height:192px;margin-left:-64px;
+  opacity:0;
+  /* 起点纵向偏移量 --y0：竖屏给 -260px（星高 192，完全在屏外）。
+     横屏纵向只有 360~390，星也只剩 96~114 高，沿用 -260 会飞得太高、
+     到动画过半还没进画（实测 844x390 中段星底还在 -44），由下面横屏档收小到 -150。 */
+  --y0:-260px;
+  /* 静态值 = 动画起点（屏外左上）。动画 forwards 接管后停在落点。 */
+  transform:translate(-85vw,calc(var(--y0) - 50%)) rotate(-28deg) scale(.5);
+  pointer-events:none;
+  filter:drop-shadow(0 0 20px rgba(255,214,140,.9)) drop-shadow(0 0 54px rgba(255,180,90,.46));
+}
+/* 拖光：v18.1 重做（豆包 00:40 验收指出的两处，都对）
+   根因一「断开 110px」：这一层原来挂在容器顶边之上（top:-160% → 0%），
+     可星心在容器 58.33% 处（svg viewBox 0 0 64 96 的 circle cy=56 r=18），
+     顶边到星心本来就空着 112px（竖屏）/ 56px（横屏）—— 缝不是动画造成的，是挂载点错了。
+     根部落在容器 45% 处（bottom:55%）。三个基准都算过（svg viewBox 0 0 64 96）：
+       页面自带细拖光止于 y=30 → 31.25%，星芒上缘 y=40 → 41.67%，发光圆心上缘 → 39.58%。
+       根部给到 45% 是压进星芒 3.3%（竖屏约 6px），缝是负值才叫真贴上；
+       只定在 31.25% 会正好接到页面那段细拖光的末端，离星芒上缘仍空约 20px。
+   根因二「笔直硬线」：原来等宽 3px + 末端 .92 一刀切。
+     现在根部宽 --tw（竖 12 / 横 9 / 极矮横 8px），尾端 clip-path 梯形收到 2px，
+     背景 4 段渐变做渐隐（对应豆包 a / b 两条）。
+   长度：height 160% + 根部从星芒上缘起算 ≈ 1.57 倍星高（对应 c「约 1.6 倍即可，别拉到屏外」），
+     实测落点那一帧尾端仍在屏内（横屏约在屏顶下 83px，竖屏更宽裕）。
+   倾角（d）：这里不做，父级 .egg-star 整体 rotate(-28deg)，本层在容器内竖直，
+     转起来与机身同角度、正好指向飞行反方向。 */
+.egg-star::before{
+  content:"";position:absolute;left:50%;bottom:55%;
+  width:var(--tw,12px);height:160%;
+  margin-left:calc(var(--tw,12px) / -2);
+  background:linear-gradient(to bottom,
+    rgba(255,240,206,0) 0%,
+    rgba(255,214,138,.12) 40%,
+    rgba(255,232,180,.46) 76%,
+    rgba(255,246,224,.95) 100%);
+  /* 尾端（上）2px → 根部（下）--tw，梯形收窄；配合上面的渐变就没有硬边 */
+  clip-path:polygon(calc(50% - 1px) 0, calc(50% + 1px) 0, 100% 100%, 0 100%);
+  -webkit-clip-path:polygon(calc(50% - 1px) 0, calc(50% + 1px) 0, 100% 100%, 0 100%);
+  opacity:0;
+}
+/* 900ms 是 egg.js EGG_TL.starIn(1700) → starHit(2600) 的窗口，一秒都不能超。
+   弧线 6 帧：水平按 1-(1-u)² 先快后慢，垂直按 u² 先慢后快 → 一条向下弯的冲入弧。 */
+.egg-star.on{
+  animation:eggStarSwoop 900ms linear forwards;
+}
+.egg-star.on::before{
+  animation:eggStarTrail 900ms linear forwards;
+}
+/* svg 一定要给尺寸：不给的话浏览器按默认 300x150 画，星星会跑出容器（v17 第一版就是拍到空画面） */
+.egg-star svg{display:block;width:100%;height:100%}
+/* 砸中之后原地淡出：不能只靠 keyframes 的 100% 收 opacity，
+   那样「砸下去那一瞬间」正好全黑（v17.1 踩过的坑）。
+   这里的 transform 与 eggStarSwoop 的 100% 帧一字不差，交接那一帧不跳。
+   v18.1：淡出改用 animation 而不是 transition —— 同一帧里撤掉飞行动画时，
+   浏览器不会为「动画撤销」触发 transition，实测接手帧直接读到 opacity 0（硬切）。 */
+.egg-star.gone{
+  animation:eggStarFadeOut 380ms ease forwards !important;
+  transform:translate(0,calc(var(--app-h,100dvh) * .62 - 50%)) rotate(-28deg) scale(1.18);
+}
+@keyframes eggStarFadeOut{
+  0%{opacity:1}
+  100%{opacity:0}
+}
+/* 落点基准：translate 的 y 一律带 -50%，让「容器中心」而不是「容器顶边」落到目标高度上。
+   不带的话星身会整体低半个星高（发光心跑到粉堆下面 96px，横屏低 48px，看着像埋进去了）。
+   各帧的 calc 项保持同构（px + H 系数 + -50%），浏览器才能逐帧插值。 */
+@keyframes eggStarSwoop{
+  0%   {opacity:0;transform:translate(-85vw,calc(var(--y0,-260px) * 1 - 50%))                              rotate(-28deg) scale(.50)}
+  12%  {opacity:1}
+  25%  {opacity:1;transform:translate(-47.8vw,calc(var(--y0,-260px) * .9375 + var(--app-h,100dvh) * .03875 - 50%)) rotate(-28deg) scale(.78)}
+  50%  {opacity:1;transform:translate(-21.3vw,calc(var(--y0,-260px) * .75 + var(--app-h,100dvh) * .155 - 50%))    rotate(-28deg) scale(.95)}
+  70%  {opacity:1;transform:translate(-7.7vw,calc(var(--y0,-260px) * .65 + var(--app-h,100dvh) * .3038 - 50%))    rotate(-28deg) scale(1.05)}
+  85%  {opacity:1;transform:translate(-1.9vw,calc(var(--y0,-260px) * .475 + var(--app-h,100dvh) * .44795 - 50%)) rotate(-28deg) scale(1.12)}
+  100% {opacity:1;transform:translate(0,calc(var(--app-h,100dvh) * .62 - 50%))                      rotate(-28deg) scale(1.18)}
+}
+@keyframes eggStarTrail{
+  0%{opacity:0}
+  22%{opacity:.55}
+  82%{opacity:1}
+  100%{opacity:.15}
+}
+
+/* ============ 白闪 / 过曝 ============ */
+.egg-white{
+  position:absolute;inset:0;pointer-events:none;
+  background:#fff;opacity:0;
+}
+/* 砸中那一下：0 → .85 → 0，180ms（egg.js 用 .flash 触发） */
+.egg-white.flash{animation:eggFlash 180ms ease-out forwards}
+@keyframes eggFlash{
+  0%{opacity:0}
+  26%{opacity:.85}
+  100%{opacity:0}
+}
+/* v19 轻转场的薄光（替换 v18 的大白闪；业主这轮明确说「小小的动画过渡」）：
+   峰 .96 → .28、560 → 450ms，只留一层薄光。选择器比 .egg-white.flash 更具体，
+   所以 .out 这 450ms 由这条接管。整层涂白会在撤 class 时露出首屏，穿帮。 */
+.egg-open.out .egg-white{animation:eggBlow 450ms ease-out forwards}
+@keyframes eggBlow{
+  0%{opacity:0}
+  35%{opacity:.28}
+  100%{opacity:0}
+}
+/* 散焦层在转场里收干净：容器整体 450ms 淡到 0（forwards 停住，不留残影糊字）。
+   这里淡的是**容器**，不是每块光斑 —— 逐块再挂一个动画会把它们自己的
+   transform 打回静态值（scale .2），光斑会当场缩成一团。 */
+.egg-open.out .egg-bokeh{animation:eggBokehOut 450ms ease forwards}
+@keyframes eggBokehOut{
+  0%{opacity:1}
+  100%{opacity:0}
+}
+
+/* ============ 砸中的镜头抖 ============ */
+/* 3~6px、60ms。egg.js 用 setTimeout 90ms 撤 class，动画 60ms 跑完停回原位，不留残位移。 */
+body.egg-hit{animation:eggShake 60ms linear}
+@keyframes eggShake{
+  0%{transform:translate(0,0)}
+  25%{transform:translate(-5px,4px)}
+  50%{transform:translate(4px,-4px)}
+  75%{transform:translate(-3px,2px)}
+  100%{transform:translate(0,0)}
+}
+
+/* ============ 彩蛋第一页 ============ */
+.egg-page{
+  position:fixed;inset:0;z-index:500;   /* 压在开场层之上，egg.js 在 pageIn 时让它上来 */
+  display:flex;align-items:center;justify-content:center;
+  padding:calc(20px + var(--sat)) calc(20px + var(--sar)) calc(20px + var(--sab)) calc(20px + var(--sal));
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(240,192,96,.10), rgba(5,7,13,0) 52%),
+    linear-gradient(to bottom, #05070d, var(--night) 55%, #05070d);
+  opacity:0;visibility:hidden;pointer-events:none;
+  /* v19 轻转场「底快」：220ms 把黑底压成实底，先盖住首屏不留叠影。
+     原来 .5s —— pageIn 4850 之后到 4950 采样实测 opacity 只有 .14，
+     首屏的「新年好 / 二〇二七 / 向上滑动」还透在后面，两层叠着糊。
+     内容的「上来」交给下面 .egg-wrap，分工是底快、内容慢。 */
+  transition:opacity .22s ease-out, visibility .22s;
+  overflow:auto;
+}
+.egg-page.on{opacity:1;visibility:visible;pointer-events:auto}
+
+.egg-wrap{
+  width:100%;max-width:520px;text-align:center;
+  display:flex;flex-direction:column;align-items:center;gap:14px;
+  overflow-wrap:break-word;            /* 文字一律不许横向溢出 */
+  /* v19「内容慢」：从下方 24px 上浮 + scale .94→1 + 淡入，450ms ease-out。
+     观感是「从一片光斑里浮出一页」。只用 transform/opacity，不动 layout。 */
+  transform:translateY(24px) scale(.94);opacity:0;transform-origin:50% 100%;
+  transition:transform 450ms cubic-bezier(.16,.84,.3,1), opacity 420ms ease-out;
+  will-change:transform,opacity;
+}
+.egg-page.on .egg-wrap{transform:translateY(0) scale(1);opacity:1}
+.egg-kicker{
+  margin:0;font-size:11px;letter-spacing:.3em;text-indent:.3em;
+  color:rgba(240,192,96,.72);text-transform:uppercase;
+}
+.egg-title{
+  margin:0;
+  /* clamp(19px,5.2vw,30px) + 允许折行：390 宽竖屏排出来约 231px，安全。
+     （原来 clamp(22px,6vw,34px)：34px×1.14 字距×10 字 ≈ 388px > 可用 350px，必被裁） */
+  font-size:clamp(19px,5.2vw,30px);font-weight:500;
+  letter-spacing:.12em;text-indent:.12em;line-height:1.5;
+  color:#f4f1e8;text-shadow:0 0 24px rgba(240,192,96,.28);
+}
+.egg-desc{
+  margin:0;max-width:34em;
+  font-size:13px;line-height:1.9;letter-spacing:.03em;
+  color:rgba(244,241,232,.62);
+}
+.egg-body{width:100%}   /* 后面要填的东西都塞这里 */
+.egg-exit{
+  margin-top:10px;min-height:46px;padding:0 22px;          /* 热区 ≥44：留 2px 余量，实测 1x 缩放下 44 会被量成 43.x */
+  font-family:inherit;
+  font-size:13px;letter-spacing:.2em;text-indent:.2em;
+  color:rgba(244,241,232,.8);
+  background:rgba(255,255,255,.02);
+  border:1px solid rgba(240,192,96,.34);border-radius:2px;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  transition:border-color .2s ease,color .2s ease;
+}
+.egg-exit:hover{border-color:rgba(240,192,96,.72);color:var(--gold)}
+.egg-exit:active{background:rgba(240,192,96,.12)}
+
+/* ============ 横屏收紧（横屏纵向只有 360~390，星和标题都不许被裁）============ */
+@media (orientation:landscape) and (max-height:600px){
+  .egg-star{--y0:-150px;--tw:9px;width:76px;height:114px;margin-left:-38px}
+  .egg-title{font-size:20px;letter-spacing:.1em}
+  .egg-desc{font-size:12px;line-height:1.7}
+  .egg-wrap{gap:10px}
+  .egg-exit{margin-top:4px}
+  /* v19 顶部白色横块：横屏矮屏时 5/6 号 ±38vh 会把最亮的核心（约 .46R）顶出屏顶，
+     切口在屏幕正上方形成一条约 450px 宽的横块。收到 ±32vh 让亮心完整留在屏内，
+     --sc 各提一档补回这点覆盖（实测横屏覆盖 81.9%，仍 ≥80）。
+     边界：coreTop = H/2 − |ty| − .46R ≥ 0；390 高、R=132 时上限 35.3vh，留 3vh 余量。
+     竖屏不收（844 高本来切不到，收了反而两块挤中间、覆盖从 80.6% 掉到 73.6%）。 */
+  .egg-bokeh i:nth-child(5){--ty:-32vh;--sc:2.75}
+  .egg-bokeh i:nth-child(6){--ty:32vh;--sc:2.65}
+}
+/* 极矮横屏（390 高及以下）再收一档。起点走 --y0:-150px：
+   星高 96 → 容器底约 -102px，仍在屏外；落点仍走 --app-h 的 62%，不会掉出屏。 */
+@media (orientation:landscape) and (max-height:420px){
+  .egg-star{--y0:-150px;--tw:8px;width:64px;height:96px;margin-left:-32px}
+  .egg-title{font-size:18px}
+  .egg-desc{font-size:11px;line-height:1.6}
+  .egg-wrap{gap:8px}
+}
+
+/* ============ 宽屏补密度 ============ */
+/* 上面那 18 条数值是按手机算的（844×390 与 390×844 面积都约 32.9 万平方像素，
+   同一套 96px 基准在两边覆盖率都是 80.6%，实测一致）。
+   1280×720 面积是手机的 2.8 倍，同样 14 块、同样 px 直径就只剩 40% ——
+   业主说「把这个屏幕镜头给遮盖」，所以宽屏整组放大 1.75 倍、位移收 10%。
+   不用 vw 做基准是因为竖屏 390 宽时 vw 会把光斑缩成 44px，那边是靠 96px 才够的。 */
+@media (min-width:1000px){
+  .egg-bokeh i{--k:1.75;--kx:.9;--ky:.9}
+}
+@media (min-width:1500px){
+  .egg-bokeh i{--k:2.1;--kx:.85;--ky:.85}
+}
+
+/* ============ 减弱动效 ============ */
+/* 系统开「减少动态效果」时：粉照常（canvas 归 DeepSeek，这里不插手），
+   星不飞 —— 直接落在 62% 处淡入（v17 那版退化时星停在起点位移上，等于看不见，是隐性 bug）；
+   散焦只淡入不放大的位移；抖 / 过曝关掉，白闪缩短。 */
+@media (prefers-reduced-motion:reduce){
+  .egg-star{transform:translate(0,calc(var(--app-h,100dvh) * .62)) rotate(-28deg) scale(1.18)}
+  .egg-star.on{animation:eggStarFadeIn 420ms ease forwards}
+  .egg-star.on::before{animation:none;opacity:0}
+  .egg-star.gone{transition:opacity .3s ease}
+  .egg-bokeh.on i{animation:eggFadeOnly 500ms ease forwards;animation-delay:var(--d,0ms)}
+  body.egg-hit{animation:none}
+  .egg-white.flash,.egg-open.out .egg-white{animation-duration:300ms}
+  @keyframes eggStarFadeIn{
+    0%{opacity:0}
+    100%{opacity:1}
+  }
+  @keyframes eggFadeOnly{
+    0%{opacity:0}
+    100%{opacity:var(--op,.6)}
+  }
+}
+
+
+/* ============================================================================
+   【v19.1 青蛙排版 · 千问】整段替换豆包【兜底 1 · 02:45】
+   —— 豆包那版是 flex 一行排开、窄屏才被迫折行，实拍像「一条线」；
+      业主原话「22 只青蛙」要的是**一片蛙群**，所以这里改成定宽 grid 阵列：
+      容器宽度按「每行几只」算死，超出就自动折行，行数是我定的、不是碰出来的。
+        每行数 = floor(容器宽 / (蛙宽 + 列距))
+        行数  = ceil(只数 / 每行数)   → 22 只：横屏 2 行、竖屏 3 行、桌面 2 行
+   —— 只数由 js\egg.js 的 fillFrogs() 生成（22 + 8），每只带 --i 序号，错峰靠 --i。
+   —— 动效只用 transform/opacity；位移幅度 4~6px（8 只那组 8px），周期 900~1500ms。
+   —— 硬线：横屏 390 高必须整页装下，所以矮屏档把蛙身压到 18px。
+   ============================================================================ */
+.frog-sprite{position:absolute;width:0;height:0;overflow:hidden}
+
+.frog-row{width:100%;display:flex;flex-direction:column;align-items:center;gap:7px}
+
+.frog-line{
+  margin:0;display:flex;align-items:baseline;justify-content:center;gap:8px;
+  white-space:nowrap;
+}
+.frog-num{
+  font-size:clamp(20px,4vw,32px);font-weight:600;line-height:1;
+  color:#f0c060;text-shadow:0 0 18px rgba(240,192,96,.35);
+  font-variant-numeric:tabular-nums;
+}
+.frog-label{font-size:11px;letter-spacing:.12em;color:rgba(244,241,232,.55)}
+
+/* 蛙群阵列：--frog-cols 决定每行几只，容器宽就是「刚好那么宽」，
+   多出来的自动掉到下一行。改行数只改 --frog-cols，不用动只数。 */
+.frog-field{
+  --frog-size:22px;                 /* 蛙身 */
+  --frog-gap:6px;                   /* 列距 */
+  --frog-cols:8;                    /* 每行几只：22 只 → 8/8/6 三行 */
+  --frog-step:56ms;                 /* 错峰间隔（业主口径 40~70ms） */
+  --frog-period:1050ms;             /* 单只蹦的周期（业主口径 900~1300ms） */
+  --frog-lift:5px;                  /* 蹦起高度（业主口径 4~6px） */
+  --frog-squash:.06;                /* 落地压扁量 */
+  display:grid;
+  grid-template-columns:repeat(auto-fill,var(--frog-size));
+  column-gap:var(--frog-gap);
+  row-gap:calc(var(--frog-gap) + 1px);
+  justify-content:center;
+  width:calc(var(--frog-cols) * var(--frog-size) + (var(--frog-cols) - 1) * var(--frog-gap));
+  max-width:100%;
+}
+.frog-field .frog{
+  width:var(--frog-size);height:var(--frog-size);display:block;
+  transform-origin:50% 92%;
+  animation:frogHop var(--frog-period) cubic-bezier(.32,.72,.28,1) infinite;
+  animation-delay:calc(var(--i,0) * var(--frog-step));
+  will-change:transform;
+}
+/* 「你回我的 8 只」：更大一只、排得更疏、蹦得更慢更高 —— 少但活泼 */
+.frog-row--yours .frog-field{
+  /* --frog-cols 5 → 4（豆包 01-01 03:40 只改这一个数）：
+     8 只按 5 只一行排成 5+3，第二行只剩 3 只，断得难看；4 只一行正好 4+4 对齐。 */
+  --frog-size:27px;--frog-gap:8px;--frog-cols:4;
+  --frog-step:104ms;--frog-period:1450ms;--frog-lift:8px;--frog-squash:.09;
+}
+
+@keyframes frogHop{
+  0%,  62%, 100%{transform:translateY(0)                            scaleY(1)}
+  72%           {transform:translateY(calc(var(--frog-lift) * -1))  scaleY(calc(1 + var(--frog-squash)))}
+  82%           {transform:translateY(0)                            scaleY(calc(1 - var(--frog-squash)))}
+  91%           {transform:translateY(calc(var(--frog-lift) * -.3)) scaleY(1)}
+}
+
+.egg-punch{
+  margin:0;font-size:clamp(14px,2.6vw,19px);line-height:1.6;
+  letter-spacing:.10em;text-indent:.10em;
+  color:#f4f1e8;text-shadow:0 0 20px rgba(240,192,96,.30);
+}
+
+/* 极矮横屏（390 / 375 高）：蛙身 18px、每行 11 只 → 22 只两行；
+   纵向省下来的高度留给标题和按钮，整页不靠滚动。 */
+@media (max-height:430px){
+  .frog-row{gap:5px}
+  .frog-line{gap:6px}
+  .frog-num{font-size:clamp(18px,3.4vw,26px)}
+  .frog-field{--frog-size:18px;--frog-gap:5px;--frog-cols:11;--frog-lift:4px}
+  .frog-row--yours .frog-field{--frog-size:24px;--frog-gap:6px;--frog-cols:4;--frog-lift:6px}
+  .egg-punch{font-size:clamp(12px,2.2vw,16px)}
+}
+
+/* 宽屏（≥1000）：屏幕宽，蛙群放大到 26px、每行 11 只 → 22 只两行，
+   不至于在小屏和大屏上是同一坨。 */
+@media (min-width:1000px){
+  .frog-field{--frog-size:26px;--frog-gap:7px;--frog-cols:11;--frog-lift:6px}
+  .frog-row--yours .frog-field{--frog-size:32px;--frog-gap:9px;--frog-cols:4;--frog-lift:9px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .frog-field .frog{animation:none}
+}
+
+
+/* ============================================================================
+   豆包【兜底 2 · 02:55】与【兜底 3 · 03:05】两条临时补丁已于 v19.1 由千问收编，
+   原来临时规则已删除，逻辑挪到了各自的正式位置，行为保持一致：
+     · out 阶段开场层不淡出        → 见 .egg-open.out（第 58 行附近）
+     · 白光收薄（.34 → .28/450ms） → 见 .egg-open.out .egg-white + @keyframes eggBlow
+     · 散焦转场里淡到 0            → 见 .egg-open.out .egg-bokeh + @keyframes eggBokehOut
+     · 页 220ms 压成实底           → 见 .egg-page 的 transition
+     · 内容上浮 + 淡入             → 见 .egg-wrap（上浮按业主原话给到 24px + scale .94）
+   青蛙排版那一段（兜底 1）也已整段替换，见下面【v19.1 青蛙排版】。
+   ============================================================================ */
+
+
+/* ============================================================================
+   【豆包 v19.2 · 2027-01-01 04:20】「转场跟没有一样」——补一段真动作
+   —— 千问：这一段也是临时兜底，你精修时替换；但**动作的分工要保留**（见下）。
+   —— 业主原话（照抄）：「那个转场动画有跟没有一样，你要是写不来，那就交给别人」。
+   —— 病因：v19.1 的 out 阶段只是「开场层不淡出 + 一层 .34 的薄白光」，
+      观众看到的是「粉在飞 → 忽然黑底上出现一页」，中间没有任何位移和景深变化，
+      所以主观上等于没转场。
+   —— 现在补的两下（时长与缓动都写死在这里，改就改这里）：
+      ① 光斑往脸上扑：4300ms 起，整层散焦 scale 1 → 2.15 + 提亮 1.35，640ms。
+         观感是「镜头被推近、光斑糊住整屏」，同时把还在飞的粉吃掉（光斑层在 canvas 之上）。
+      ② 页从光里推出来：4650ms 起，彩蛋页 scale 1.10 → 1、opacity 0 → 1，520ms。
+         观感是「穿过那片光，黑幕推开、里面一页对焦定住」。
+      两者在 4650~4870 之间有 220ms 重叠 —— 这就是「推门进来」那一下。
+   —— 不要退回「整屏白闪过曝」：业主明确否过。
+   ============================================================================ */
+
+/* ① 光斑往脸上扑
+   千问精修（保留豆包「整层放大 + 提亮」的分工，只补两处物理上的窟窿）：
+   病根：把一整层径向渐变放大 2.3 倍，同一份光就摊到 2.3² ≈ 5.3 倍面积上，
+         每像素亮度掉到原来的 1/5.3。实测 4500ms 帧顶部最亮只有 92/255，
+         观感从「一片光扑过来」变成「蒙了层灰雾」—— 业主说的「跟没有一样」是这条。
+   补法一：提亮从 1.4 提到 1.95，把摊薄掉的亮度补回来（只提 brightness/saturate，
+           不碰 blur，6px 红线不动；也不给 canvas 加 filter）。
+   补法二：豆包建议的「中央一块最大光斑正对镜头」，我没有逐块改 transform ——
+           那 14 块的 transform 由 eggBokeh 各自 keyframes 的 forwards 停着，
+           这里再挂一条 animation 会把它们打回静态值（光斑当场缩成一团，v19 踩过）。
+           改用 .egg-bokeh 的 ::after 造那一块「最大的」：暖金同心圆 + blur 6px，
+           自己控 opacity，不参与逐块动画，所以既不会被冲掉也不会缩团。 */
+.egg-open .egg-bokeh{transition:none}
+.egg-open.zoom .egg-bokeh{
+  transform:scale(2.3);
+  filter:brightness(1.95) saturate(1.12);
+  transition:transform 640ms cubic-bezier(.36,0,.18,1), filter 640ms ease-out;
+}
+.egg-bokeh::after{
+  content:"";position:absolute;left:50%;top:50%;
+  width:120vmax;height:120vmax;margin:-60vmax 0 0 -60vmax;
+  border-radius:50%;
+  background:radial-gradient(circle,
+    rgba(255,236,196,.62) 0%,
+    rgba(255,206,140,.30) 26%,
+    rgba(255,178,96,.12) 46%,
+    rgba(255,160,80,0) 66%);
+  filter:blur(6px);
+  opacity:0;
+  transform:scale(.34);
+  pointer-events:none;
+}
+.egg-open.zoom .egg-bokeh::after{
+  animation:eggZoomVeil 640ms cubic-bezier(.36,0,.18,1) forwards;
+}
+@keyframes eggZoomVeil{
+  0%   {opacity:0;   transform:scale(.34)}
+  38%  {opacity:.95}
+  100% {opacity:1;   transform:scale(1.15)}
+}
+/* 横屏补丁：上面那块圆是 120vmax，横屏时 vmax=屏宽，圆心到屏顶只剩 vh/2。
+   844×390 上就是 195px，而圆的半径 506px、alpha 归零在 0.72×506≈364px，
+   195px 落在最亮的 26%~46% 段里 → 圆的衰减还没走完就被屏顶切了一段，
+   顶部正中留下一条比两侧亮 20 的渐隐亮带（attrib.mjs 逐项屏蔽测出：
+   关掉这块遮罩，正中−两侧差从 11.3 塌到 0.2）。竖屏天然没这问题
+   （390×844 圆心距顶 422px，已过 alpha 归零点），所以只管横屏。
+   改法：横屏时这团光本来就该顺着扁屏横卧 —— 横向放宽到 128%（扑脸反而更足），
+   纵向收到 17%，让 alpha 归零点（含 blur、含动画末尾 scale1.15）落在 150px 内，
+   屏顶 195px 处读到的是末档全透明。逐档验算（距顶 vs 归零半径+blur）：
+   844×390 → 195 > 150；667×375 → 187 > 121；1280×720 → 360 > 224；都留了余量。 */
+@media (orientation:landscape){
+  .egg-bokeh::after{
+    background:radial-gradient(ellipse 128% 17% at 50% 50%,
+      rgba(255,236,196,.62) 0%,
+      rgba(255,206,140,.28) 30%,
+      rgba(255,178,96,.10) 52%,
+      rgba(255,160,80,0) 72%);
+  }
+}
+
+/* ② 页从光里推出来（用 animation 压住 .egg-page 那条 220ms 的 opacity 过渡）
+   千问精修：拆成两条各管一件事的动画。
+     eggPageIn —— 只管 scale / opacity，forwards 停在 1。
+     eggFocus  —— 只管「对一下焦」4px → 0，240ms。**故意不加 forwards**：
+       跑完 filter 自动回到 none，不会留一个常驻全屏滤镜长期占合成层
+       （豆包实测全屏 filter 跑满 500ms 掉到 30fps；常驻同样亏，所以 240ms 就收手，
+        也在他给的 250ms 上限内）。
+   模糊的是 .egg-page 自己那层不透明黑底，实心区在模糊下仍是实心，不透下层，
+   所以不会出现「彩蛋页和首屏两层叠影」。 */
+.egg-page.on{
+  animation:eggPageIn 520ms cubic-bezier(.2,.86,.26,1) forwards,
+            eggFocus 240ms ease-out;
+}
+@keyframes eggPageIn{
+  0%  {opacity:0;   transform:scale(1.10)}
+  28% {opacity:.72; transform:scale(1.06)}
+  44% {opacity:1;   transform:scale(1.03)}
+  100%{opacity:1;   transform:scale(1)}
+}
+@keyframes eggFocus{
+  0%  {filter:blur(4px)}
+  60% {filter:blur(1.6px)}
+  100%{filter:blur(0)}
+}
+
+/* ③ 那句损人的小注（v19.2 新加的 .egg-note，是豆包加的 DOM，占位样式也归豆包） */
+.egg-note{
+  margin:0;font-size:11px;line-height:1.7;letter-spacing:.06em;
+  color:rgba(244,241,232,.38);
+}
+@media (max-height:430px){
+  .egg-note{font-size:10px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .egg-page.on{animation:none;opacity:1;filter:none}
+  .egg-open.zoom .egg-bokeh{transform:none;filter:none;transition:none}
+  /* 关掉动画时必须把遮罩也清掉：forwards 停在 100% 的话，这块暖金会永久糊在屏上 */
+  .egg-open.zoom .egg-bokeh::after{animation:none;opacity:0;transform:scale(.34)}
+}

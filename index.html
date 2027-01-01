@@ -1,0 +1,490 @@
+﻿<!doctype html>
+<!-- 新年留言板 · v12 · __NOW__ · 拆分为多文件（index.html + css/*5 + js/*3） -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>新年 · 二〇二七</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%2305070d'/><g stroke='%23f0c060' stroke-width='1.6' stroke-linecap='round'><path d='M16 7v18M7 16h18M9.5 9.5l13 13M22.5 9.5l-13 13'/></g><circle cx='16' cy='16' r='3' fill='%23fff'/></svg>">
+<link rel="stylesheet" href="./css/scene.css">
+<link rel="stylesheet" href="./css/gate.css">
+<link rel="stylesheet" href="./css/page2.css">
+<link rel="stylesheet" href="./css/page3.css">
+<link rel="stylesheet" href="./css/panel.css">
+<!-- 彩蛋开场（v17）：新文件，豆包搭骨架、千问精修 -->
+<link rel="stylesheet" href="./css/egg.css">
+<!-- 彩蛋第二页（v21）：哭 3 次 / 但 笑一整年。全是千问的定金长相，不掺和 egg.css -->
+<link rel="stylesheet" href="./css/egg2.css">
+<!-- 彩蛋第三页（v24）：比心拍立得 + 礼物盒。归千问；没有它这一页就是裸的，注意别删 -->
+<link rel="stylesheet" href="./css/egg3.css">
+<!-- 横屏提示层（v14）：新文件，样式独立，不掺和其他 5 个 css -->
+<link rel="stylesheet" href="./css/rotate.css">
+<!-- 横屏重排（v14）：必须最后加载，只在手机横过来时生效 -->
+<link rel="stylesheet" href="./css/landscape.css">
+</head>
+<body>
+
+<!-- ===== 舞台 ===== -->
+<div class="stage" id="stage" aria-hidden="true">
+  <canvas id="still" aria-hidden="true"></canvas>
+  <canvas id="fw"></canvas>
+  <div class="glow"></div>
+  <div class="horizon"></div>
+  <div class="bgimg" id="bgImg"></div>
+  <div class="veil" id="veil"></div>
+  <div class="flash" id="flash"></div>
+</div>
+
+<!-- ===== 左上角 ===== -->
+<div class="topbar">
+  <button class="gear" id="gearBtn" type="button" aria-label="打开设置" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm0 5.6a2.1 2.1 0 1 1 0-4.2 2.1 2.1 0 0 1 0 4.2z"/><path d="M19.6 13.2l1.7 1.2-1.6 2.8-1.9-.7a6.9 6.9 0 0 1-1.7 1l-.2 2h-3.2l-.2-2a6.9 6.9 0 0 1-1.7-1l-1.9.7L7.3 14.4l1.7-1.2a6.9 6.9 0 0 1 0-2l-1.7-1.2 1.6-2.8 1.9.7a6.9 6.9 0 0 1 1.7-1l.2-2h3.2l.2 2a6.9 6.9 0 0 1 1.7 1l1.9-.7 1.6 2.8-1.7 1.2a6.9 6.9 0 0 1 0 2z" opacity=".55"/></svg>
+  </button>
+</div>
+
+<!-- ===== 中央字 ===== -->
+<div class="hero-copy" id="copy">
+  <h1 id="heroLine"></h1>
+  <p class="sub" id="heroSub"></p>
+  <p class="egg" id="eggLine" hidden></p>
+</div>
+
+<!-- ===== 上滑 ===== -->
+<button class="swipe" id="swipe" type="button">
+  <span>向上滑动</span>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l7 8h-4v8h-6v-8H5z"/></svg>
+</button>
+
+<!-- ===== 第二页回退 ===== -->
+<button class="back" id="backBtn" type="button" aria-label="回到开头">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20l-7-8h4V4h6v8h4z"/></svg>
+  <span>回去</span>
+</button>
+
+<!-- ===== 身份门已删（v17）=====
+     业主决定：不再问「你是谁」，所有人统一从首屏进。
+     原来那套路人 / 真名的分支一并作废，彩蛋改由左上角齿轮输口令进（见下面的 #eggOpen + js\egg.js）。 -->
+
+<!-- ===== 管理面板 ===== -->
+<section class="panel" id="panel" aria-label="设置" aria-hidden="true">
+  <div class="panel-head">
+    <h2>设置</h2>
+    <button class="panel-close" id="panelClose" type="button" aria-label="关闭">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.3 5.7L12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7l-1.4-1.4L9.2 12 2.9 5.7l1.4-1.4L10.6 10.6l6.3-6.3z"/></svg>
+    </button>
+  </div>
+
+  <form id="loginForm" novalidate>
+    <fieldset>
+      <label for="pwd">管理口令</label>
+      <input id="pwd" type="password" autocomplete="off" spellcheck="false" placeholder="输入口令">
+    </fieldset>
+    <div class="panel-foot">
+      <button class="enter" id="enterBtn" type="submit">进入</button>
+      <p class="note" id="panelNote">口令验过才放行。</p>
+    </div>
+  </form>
+</section>
+
+<!-- ===== 第二页：用仙女棒点烟花 ===== -->
+<main class="below" id="below">
+  <canvas id="ig" aria-hidden="true"></canvas>
+  <div class="fw-unit" id="fwUnit" aria-hidden="true">
+    <svg class="fw-svg" viewBox="0 0 170 220" role="presentation">
+      <defs>
+        <!-- 纸壳：中国红 -->
+        <linearGradient id="gShell" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#3d0a05"/>
+          <stop offset=".13" stop-color="#7d2113"/>
+          <stop offset=".32" stop-color="#c33a1d"/>
+          <stop offset=".46" stop-color="#df552e"/>
+          <stop offset=".6" stop-color="#ab2c17"/>
+          <stop offset=".82" stop-color="#5e150c"/>
+          <stop offset="1" stop-color="#2a0704"/>
+        </linearGradient>
+        <linearGradient id="gBand" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#4a3113"/>
+          <stop offset=".3" stop-color="#c9a260"/>
+          <stop offset=".5" stop-color="#ffe6b4"/>
+          <stop offset=".72" stop-color="#a87c38"/>
+          <stop offset="1" stop-color="#3a2409"/>
+        </linearGradient>
+        <linearGradient id="gFuse" x1="1" y1="0" x2="0.2" y2="1">
+          <stop offset="0" stop-color="#fbe9bf"/>
+          <stop offset=".6" stop-color="#9d8859"/>
+          <stop offset="1" stop-color="#5b4d31"/>
+        </linearGradient>
+        <!-- 尾焰 -->
+        <radialGradient id="gFlame">
+          <stop offset="0" stop-color="#fff2d6" stop-opacity=".82"/>
+          <stop offset=".32" stop-color="#ffc264" stop-opacity=".78"/>
+          <stop offset=".66" stop-color="#ff8a38" stop-opacity=".32"/>
+          <stop offset="1" stop-color="#ff5a1e" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="gFloor">
+          <stop offset="0" stop-color="#f0c060" stop-opacity=".2"/>
+          <stop offset=".5" stop-color="#c98f32" stop-opacity=".07"/>
+          <stop offset="1" stop-color="#c98f32" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="gTip">
+          <stop offset="0" stop-color="#fff0cc" stop-opacity=".6"/>
+          <stop offset=".45" stop-color="#ffb968" stop-opacity=".2"/>
+          <stop offset="1" stop-color="#ff8a3c" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+
+      <!-- 底下一点散光，像刚从地上起来 -->
+      <ellipse cx="112" cy="176" rx="52" ry="28" fill="url(#gFloor)"/>
+
+      <g transform="translate(92 126) rotate(-26)">
+
+        <!-- 尾部火星：几粒还没散尽 -->
+        <g fill="#ffd08a">
+          <circle cx="0" cy="40" r="1.6" opacity=".55"/>
+          <circle cx="-7" cy="48" r="1.1" opacity=".4"/>
+          <circle cx="6.5" cy="46" r="1.3" opacity=".45"/>
+          <circle cx="1.5" cy="55" r="1" opacity=".3"/>
+          <circle cx="-4" cy="60" r=".9" opacity=".22"/>
+        </g>
+
+        <!-- 尾焰：外焰包白核，两层泪滴 -->
+        <path d="M0 -2 C10 6 12.5 21 6.4 30 C2.6 36 -2.6 36 -6.4 30 C-12.5 21 -10 6 0 -2 Z" fill="url(#gFlame)"/>
+        <path d="M0 9 C4 13 4.6 19.5 2.4 23.5 C1.1 26 -1.1 26 -2.4 23.5 C-4.6 19.5 -4 13 0 9 Z" fill="rgba(255,246,226,.8)"/>
+
+        <!-- 弹体 -->
+        <path d="M-13 2 Q0 6 13 2 L13 -86 Q0 -124 -13 -86 Z" fill="url(#gShell)"/>
+        <!-- 竖纹 + 高光 -->
+        <path d="M-7 -6 L-7 -84" fill="none" stroke="rgba(255,226,180,.12)" stroke-width="1.4"/>
+        <path d="M7 -6 L7 -84" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1.5"/>
+        <path d="M-10.6 -6 Q-11.6 -50 -9 -84" fill="none" stroke="rgba(255,240,214,.26)" stroke-width="2.8" stroke-linecap="round"/>
+        <!-- 纸卷接缝 -->
+        <g fill="none" stroke="rgba(0,0,0,.16)" stroke-width="1">
+          <path d="M-12.8 -18 Q0 -13 12.8 -18"/>
+          <path d="M-12.4 -50 Q0 -45 12.4 -50"/>
+          <path d="M-11.8 -94 Q0 -89 11.8 -94"/>
+        </g>
+        <!-- 两道金箍 -->
+        <g fill="none" stroke="url(#gBand)" stroke-width="2.6">
+          <path d="M-12.7 -32 Q0 -26 12.7 -32"/>
+          <path d="M-12.2 -64 Q0 -58 12.2 -64"/>
+        </g>
+        <g fill="none" stroke="rgba(0,0,0,.4)" stroke-width=".9">
+          <path d="M-12.9 -36 Q0 -30 12.9 -36"/>
+          <path d="M-12.4 -68 Q0 -62 12.4 -68"/>
+        </g>
+        <!-- 纸帽 -->
+        <path d="M-13 -86 Q0 -118 13 -86 Q0 -80 -13 -86 Z" fill="url(#gShell)"/>
+        <path d="M-10 -105 L-6 -84" fill="none" stroke="rgba(0,0,0,.16)" stroke-width="1"/>
+        <path d="M-12.6 -86 Q0 -80 12.6 -86" fill="none" stroke="rgba(255,236,190,.55)" stroke-width="1.3"/>
+        <ellipse cx="0" cy="-90" rx="8" ry="10" fill="url(#gTip)"/>
+
+        <!-- 尾焰外缘：未点时隐形，靠近/点燃时才由 CSS 点亮（沿用 fuse-base 这个钩子） -->
+        <path id="fuseBase" class="fuse-base" d="M-9 31 C-4 38 4 38 9 31" fill="none" opacity="0"
+              stroke="url(#gFuse)" stroke-width="2.2" stroke-linecap="round"/>
+        <path id="fuseBurnt" class="fuse-burnt" d="M9 31 C4 38 -4 38 -9 31" fill="none" opacity=".55"
+              stroke="#ffe9b8" stroke-width="2.6" stroke-linecap="round" pathLength="100"/>
+        <circle class="tip-dot" id="fuseTipDot" cx="0" cy="20" r="2.2" fill="#fff6dc"/>
+
+        <circle id="mouthDot" cx="0" cy="-98" r="1" fill="transparent"/>
+      </g>
+    </svg>
+  </div>
+  <div class="wand" id="wand" role="button" tabindex="0" aria-label="仙女棒，按住拖到烟花上">
+    <span class="stick"></span>
+    <span class="tip"></span>
+  </div>
+  <p class="ignite-hint" id="igniteHint">按住仙女棒，拖到烟花上点着它</p>
+</main>
+
+<!-- ===== 第三页：星空点灯 ===== -->
+<section class="third" id="third">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <div class="below-inner third-inner">
+    <h2 id="belowTitle">这一夜，留一句给自己</h2>
+    <p class="desc" id="belowDesc">写一句话，它会变成天上的一颗星。</p>
+
+    <form class="star-form" id="starForm" novalidate autocomplete="off">
+      <input class="star-input" id="starText" type="text" maxlength="30"
+             placeholder="写点什么…" aria-label="要变成星星的那句话"
+             enterkeyhint="done" autocomplete="off" spellcheck="false">
+      <button class="star-btn" id="starBtn" type="submit">点灯</button>
+    </form>
+
+    <p class="star-tip" id="starTip">写完按点灯，它会升上去。点天上的星星，可以再读一遍。</p>
+
+    <div class="star-read" id="starRead" hidden>
+      <p class="star-read-text" id="starReadText"></p>
+      <p class="star-read-meta" id="starReadMeta"></p>
+    </div>
+  </div>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- ===== 彩蛋开场（v17）=====
+     口令通过后由 js\egg.js 依次播四段：按钮喷粉 → 流沙堆到半屏 → 一颗星砸下来 → 大光圈散焦铺满 → 过曝切页。
+     这一层只是「容器 + 位置」，每一段长什么样全在 css\egg.css（千问精修）；
+     粉由 js\fx_powder.js（DeepSeek）画在 #eggPowder 上，egg.js 只负责按时间点调它，不自己画。 -->
+<div class="egg-open" id="eggOpen" aria-hidden="true">
+  <canvas id="eggPowder" aria-hidden="true"></canvas>
+
+  <!-- 散焦光斑：14 个，位置/颜色/大小全在 css\egg.css 里用 nth-child 定，别在这里写行内样式 -->
+  <div class="egg-bokeh" id="eggBokeh" aria-hidden="true">
+    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+  </div>
+
+  <!-- 那颗砸下来的星：五角星 + 一条向上的渐隐尾迹（业主不要 emoji，要自己画的） -->
+  <div class="egg-star" id="eggStar" aria-hidden="true">
+    <svg viewBox="0 0 64 96">
+      <defs>
+        <linearGradient id="gStarTrail" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff3d0" stop-opacity="0"/>
+          <stop offset=".55" stop-color="#ffd98a" stop-opacity=".5"/>
+          <stop offset="1" stop-color="#fff6e0" stop-opacity=".95"/>
+        </linearGradient>
+        <radialGradient id="gStarCore">
+          <stop offset="0" stop-color="#ffffff"/>
+          <stop offset=".45" stop-color="#ffe9b8"/>
+          <stop offset="1" stop-color="#ffb350" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <path d="M32 30 L32 2" stroke="url(#gStarTrail)" stroke-width="3" stroke-linecap="round" fill="none"/>
+      <circle cx="32" cy="56" r="18" fill="url(#gStarCore)"/>
+      <path d="M32 40 l5.4 11.2 12.3 1.7-8.9 8.6 2.1 12.2L32 68.2 20.1 74l2.1-12.2-8.9-8.6 12.3-1.7z"
+            fill="#fffaf0"/>
+    </svg>
+  </div>
+
+  <div class="egg-white" id="eggWhite" aria-hidden="true"></div>
+</div>
+
+<!-- ===== 彩蛋第一页（给几个朋友）=====
+     内容业主还没给，先占住结构：标题 / 一句说明 / 正文区 / 退出。
+     .egg-body 是留给后面填东西的坑，别在 html 里塞临时文案。 -->
+<!-- ===== 彩蛋第一页（v19）=====
+     内容来自业主 2027-01-01 深夜的原话：
+       「今年我发了 22 只青蛙，就是猫琴表情包里面的青蛙，下句就是你回应了我 8 只青蛙，
+         简直就是养蛙大户。」
+     青蛙不是 emoji，是内联 SVG（symbol 定义在下面 .frog-sprite 里，30 个 <use> 由 js\egg.js 生成），
+     因为 emoji 在安卓 / iPhone / 微信内置浏览器里长得完全不一样。
+     样式在 css\egg.css，归千问；这个结构别改，改之前先问豆包。 -->
+<svg class="frog-sprite" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">
+  <defs>
+    <!-- 猫琴表情包那类简笔青蛙，千问画的（v19 交付）。
+         只用 ellipse / circle / path，无描边无滤镜无外链；不写死 width/height，
+         尺寸由 css\egg.css 的 .frog-field .frog 控制（18/22/24/27/32px 五档都验过）。
+         她不给描边是有意的：18px 下描边会糊成一团黑。
+         绿系五个色值：身体 #62b845 / 肚皮 #b9e88e / 脚 #3f8a31 / 嘴 #2a5220 / 眼白 #fbfdf7，
+         想换口味只改这五个色，结构不用动。-->
+    <symbol id="frogIcon" viewBox="0 0 64 64">
+      <ellipse cx="14" cy="55" rx="8.5" ry="4.6" fill="#3f8a31"/>
+      <ellipse cx="50" cy="55" rx="8.5" ry="4.6" fill="#3f8a31"/>
+      <ellipse cx="32" cy="45" rx="22" ry="13.5" fill="#62b845"/>
+      <ellipse cx="32" cy="49.5" rx="14" ry="7.8" fill="#b9e88e"/>
+      <ellipse cx="32" cy="30" rx="25" ry="19" fill="#62b845"/>
+      <circle cx="15" cy="13.5" r="11.2" fill="#62b845"/>
+      <circle cx="49" cy="13.5" r="11.2" fill="#62b845"/>
+      <circle cx="15" cy="13.5" r="7.6" fill="#fbfdf7"/>
+      <circle cx="49" cy="13.5" r="7.6" fill="#fbfdf7"/>
+      <circle cx="13.4" cy="14.2" r="4.2" fill="#131f0d"/>
+      <circle cx="50.6" cy="14.2" r="4.2" fill="#131f0d"/>
+      <circle cx="11.6" cy="11.6" r="1.9" fill="#ffffff"/>
+      <circle cx="48.8" cy="11.6" r="1.9" fill="#ffffff"/>
+      <path d="M8 33 C20 46.5, 44 46.5, 56 33 C44 40.5, 20 40.5, 8 33 Z" fill="#2a5220"/>
+    </symbol>
+  </defs>
+</svg>
+
+<section class="egg-page" id="eggPage" aria-hidden="true">
+  <div class="egg-wrap">
+    <p class="egg-kicker" id="eggKicker">二〇二六 · 青蛙往来对账单</p>
+    <h2 class="egg-title" id="eggTitle">养蛙大户</h2>
+
+    <div class="frog-row frog-row--mine">
+      <p class="frog-line"><span class="frog-num">22</span><span class="frog-label">只 · 我砸过去的</span></p>
+      <div class="frog-field" id="frogMine" aria-hidden="true"></div>
+    </div>
+
+    <div class="frog-row frog-row--yours">
+      <p class="frog-line"><span class="frog-num">8</span><span class="frog-label">只 · 你捡回来的</span></p>
+      <div class="frog-field" id="frogYours" aria-hidden="true"></div>
+    </div>
+
+    <p class="egg-punch" id="eggPunch">简直就是养蛙大户</p>
+    <p class="egg-note" id="eggNote">对不上账的那 14 只，你说是你养了</p>
+    <button class="egg-exit" id="eggExit" type="button">回去</button>
+
+    <!-- 上滑提示（v21）：上滑进彩蛋第二页。长相归千问（css\egg2.css 里的 .egg-swipe），
+         显隐归 DeepSeek（js\egg.js 在青蛙页 .on 之后点亮）。 -->
+    <p class="egg-swipe" id="eggSwipe" aria-hidden="true">上滑 · 还有一句</p>
+  </div>
+</section>
+
+<!-- ===== 彩蛋第二页（v21.1）：哭 3 次 / 但 笑一整年 =====
+     业主手稿（2027-01-01 手写）+ 2027-01-01 当面的口头纠正，**以口头为准**：
+       画面①：一张**方形的便签**（就是"小贴士"那张纸）写着文本1，摆在「但是」圆钮的**左边**；
+              圆钮下面一行小字「戳我一下」。周围冒些小装饰，伤感又不失可爱。
+       画面②：「但是」圆钮**向左边移动**，把文本1 那张便签**遮住**，露出文本2（同样是便签上写的字）。
+              小装饰在圆钮左移的同时同步冒出，治愈温馨。
+     业主补充：「掉小珍珠」= 哭；①② **在同一页内用动画切换**，不翻页；画面② 要留拍立得放照片。
+     所以布局是**左右两槽**，不是上下堆、也不是两句并排互换：
+       左槽 = 便签（两张叠在同一处，圆钮扫过时 A 收、B 露）
+       右槽 = 画面①是圆钮 / 画面②圆钮走了，空位换成拍立得
+     分工：结构归豆包 / 长相 css\egg2.css 归千问 / 动画 js\egg2.js 归 DeepSeek。
+     契约见 交接_规则.txt【十一】。 -->
+<section class="egg2-page" id="egg2Page" aria-hidden="true">
+
+  <!-- 装饰层：两套，节点由 js\egg2.js 生成 -->
+  <div class="egg2-deco egg2-deco--a" id="egg2DecoA" aria-hidden="true"></div>
+  <div class="egg2-deco egg2-deco--b" id="egg2DecoB" aria-hidden="true"></div>
+
+  <div class="egg2-stage" id="egg2Stage">
+
+    <!-- 左槽：两张便签叠在同一位置（B 在下、A 在上）。
+         圆钮左移扫过来时，A 被按住/收起，B 露出来。 -->
+    <div class="egg2-notes" id="egg2Notes">
+      <article class="egg2-card egg2-card--one" id="egg2CardA">
+        <p class="egg2-line">今年我目睹了你 <span class="egg2-num">3</span> 次掉小珍珠</p>
+        <p class="egg2-sub">有几回你没出声，我也没追问</p>
+      </article>
+      <article class="egg2-card egg2-card--two" id="egg2CardB">
+        <!-- 字数上限 ≈14（便签内容宽 236px / 17px）。超了就在尾巴断成单字，
+             实拍确认过「笑 / 容」那种丑断行。 -->
+        <p class="egg2-line">你也攒了一整年甜甜的笑容</p>
+        <p class="egg2-sub">这些好时候，我替你收着</p>
+      </article>
+    </div>
+
+    <!-- 右槽：画面① 立着「但是」圆钮；圆钮左移之后这个位置空出来，
+         画面② 换成拍立得（照片由业主后给）。 -->
+    <div class="egg2-side" id="egg2Side">
+      <button class="egg2-but" id="egg2But" type="button">
+        <span class="egg2-but-word">但是</span>
+        <span class="egg2-but-tip">戳我一下</span>
+      </button>
+
+      <!-- 拍立得：原图 3648×2736 正好 4:3，取景窗锁 4:3 不用裁。
+           白边比例沿用比心页 js\heart_export.js 的 POLA（左右 4.5% / 底 16%）。 -->
+      <figure class="egg2-photo" id="egg2Photo">
+        <div class="egg2-photo-win" id="egg2PhotoWin">
+          <!-- 业主 2027-01-01 给的原图 3648×2736（大疆），已压成 assets/zwj-2026.jpg：
+               1600×1200 / 124KB / 比例 1.3333 精确 4:3，不用裁。
+               保留 [hidden] 的兄弟规则在 css\egg2.css：图片一露，占位字自动收。 -->
+          <img class="egg2-photo-img" id="egg2PhotoImg" alt="二〇二六年的某一天"
+               src="./assets/zwj-2026.jpg" decoding="async" width="1600" height="1200">
+          <span class="egg2-photo-empty" id="egg2PhotoEmpty">这张还在路上</span>
+        </div>
+        <figcaption class="egg2-photo-cap" id="egg2PhotoCap">二〇二六 · 某一天</figcaption>
+      </figure>
+    </div>
+
+    <button class="egg2-exit" id="egg2Exit" type="button">回去</button>
+  </div>
+</section>
+
+<!-- ===== 彩蛋第三页（v24）：比心拍立得 + 礼物盒 =====
+     业主 2027-01-01 要求：哭和笑那页之后加个转场，接着到这一页；
+       这一页上挂一句小贴士「可以给我个比心吗？」；
+       对面拍完比心、存下来之后，跳出一个礼物盒 + 一句
+       「感谢你的比心，那我也给你回一份礼物吧」；
+       点开礼物盒自动播一段音频，然后盒里再弹出一张纸，纸上是他留的话。
+
+     结构上的关键决定：**比心页用 iframe 嵌进来，不把 heart.html 拆散搬进主站**。
+       理由有三条：
+       1) css\heart.css / js\heart.js / js\heart_ui.js 是三个人分别写的，硬嵌会撞类名，
+          也会被主站 body 级样式带偏（黑底、毛玻璃、body overflow 那套）；
+       2) iframe 的 src 由 JS 懒设 —— 只有真的进了第三页才开始下 models\hands\ 那 12.16MB，
+          首屏体积一点不受影响（现在首屏 231KB，红线 1.2MB）；
+       3) 比心页继续能单独打开（双击 启动比心页.bat 那套完全不变），只是多一个 EMBED 分支。
+
+     分工：
+       结构（本段） + 编排 js\egg3.js + heart_ui.js 的嵌入分支  → 豆包
+       长相 css\egg3.css（第三页布局 / 礼物盒 / 那张纸 / 转场） → 千问
+       出口（第二页怎么走到这一页）js\egg2.js                → DeepSeek
+     契约见 交接_规则.txt【十二】。 -->
+<section class="egg3-page" id="egg3Page" aria-hidden="true">
+
+  <!-- 比心中的时候，整页跟着心跳轻轻起伏（样式在 css\egg3.css，类由 egg3.js 挂） -->
+  <div class="egg3-stage" id="egg3Stage">
+
+    <!-- 左侧大块：比心 iframe。src **一开始是空的**，由 js\egg3.js 在第一次进页时才写。
+         allow="camera" 是必须的：不给的话 iframe 里 getUserMedia 直接被拒。 -->
+    <div class="egg3-cam" id="egg3Cam">
+      <iframe class="egg3-frame" id="egg3Frame"
+              title="比心拍立得"
+              allow="camera; microphone; autoplay"
+              referrerpolicy="no-referrer"
+              loading="lazy"></iframe>
+    </div>
+
+    <!-- 右侧窄栏：那句小贴士。文案业主给的原文，不改字。 -->
+    <aside class="egg3-tip" id="egg3Tip">
+      <p class="egg3-tip__line">可以给我个比心吗？</p>
+      <p class="egg3-tip__sub" id="egg3TipSub">手抬到画面里，比一下就成</p>
+    </aside>
+
+    <!-- 礼物盒：比心存下来之后才出来。
+         盒盖 #giftLid 由 CSS 掀开，音频 #giftAudio 由 js\egg3.js 控制播放。 -->
+    <div class="egg3-gift" id="giftBox" aria-hidden="true">
+      <p class="egg3-gift__say" id="giftSay">感谢你的比心，那我也给你回一份礼物吧</p>
+      <button class="egg3-gift__box" id="giftLid" type="button" aria-label="打开礼物盒">
+        <span class="egg3-gift__ribbon" aria-hidden="true"></span>
+      </button>
+      <!-- 那张纸：文字由 js\egg3.js 后填（业主稍后给），样式归千问。
+           沿用便签那套横格纸语言，跟彩蛋第二页是一套视觉。 -->
+      <article class="egg3-card" id="giftCard" aria-hidden="true">
+        <p class="egg3-card__text" id="giftCardText">（这段话还没写上来）</p>
+        <p class="egg3-card__sign" id="giftCardSign">二〇二七 · 新年</p>
+      </article>
+      <!-- 音频：业主给的文件还没到，先挂 zwj.m4a（3.05s / 48kHz / 75,764B）占位。
+           preload="none" 是故意的：不点礼物盒就一个字节都不下。 -->
+      <audio id="giftAudio" preload="none" src="./assets/gift.m4a"></audio>
+    </div>
+
+    <button class="egg3-exit" id="egg3Exit" type="button">回去</button>
+  </div>
+</section>
+
+<!-- ===== 横屏提示层（v14）=====
+     手机竖着打开时才出现：一个转手机的图标 + 「把手机横过来」+ 一个「就竖着看」的出口。
+     检测逻辑在 js\core.js 末尾「横屏检测」那一段；样式在 css\rotate.css。
+     z-index 最高，压在身份门和一切之上，所以竖屏时访客第一眼看到的就是它。 -->
+<div class="rotate" id="rotate" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="rotateTitle">
+  <div class="rotate-card">
+    <div class="rotate-icon" aria-hidden="true">
+      <svg viewBox="0 0 64 64">
+        <!-- 竖着的手机 -->
+        <rect x="21" y="6" width="22" height="38" rx="3.4" fill="none" stroke="currentColor" stroke-width="2.2" opacity=".92"/>
+        <path d="M29 10.4h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".55"/>
+        <circle cx="32" cy="39" r="1.7" fill="currentColor" opacity=".55"/>
+        <!-- 顺时针转到横 -->
+        <path d="M14 52a19 19 0 0 1 14-16.4" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" opacity=".85"/>
+        <path d="M11.4 47.6 14 52.4l5-1.5" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+        <!-- 横着的手机轮廓 -->
+        <rect x="38" y="44" width="22" height="12.4" rx="2.6" fill="none" stroke="currentColor"
+              stroke-width="2.2" opacity=".5"/>
+      </svg>
+    </div>
+    <h2 class="rotate-title" id="rotateTitle">把手机横过来</h2>
+    <p class="rotate-sub">这一页是横着看的，烟花才铺得开。</p>
+    <button class="rotate-skip" id="rotateSkip" type="button">就竖着看</button>
+  </div>
+</div>
+
+
+<script src="./js/core.js"></script>
+<script src="./js/fireworks.js"></script>
+<script src="./js/wand.js"></script>
+<!-- 第三页星空点灯：独立文件，加载顺序必须在 core.js 之后（要读 page 变量） -->
+<script src="./js/starfield.js"></script>
+<!-- 彩蛋开场（v17）：粉引擎（DeepSeek）+ 时间轴（豆包）。顺序不能反，egg.js 要用 window.POWDER -->
+<script src="./js/fx_powder.js"></script>
+<script src="./js/egg.js"></script>
+<!-- 彩蛋第二页（v21）：哭 3 次 / 但 笑一整年。必须在 egg.js 之后（egg.js 负责把页面推进来） -->
+<script src="./js/egg2.js"></script>
+<!-- 彩蛋第三页（v24）：比心 iframe 的懒加载 + 礼物盒编排。归豆包。 -->
+<script src="./js/egg3.js"></script>
+</body>
+</html>

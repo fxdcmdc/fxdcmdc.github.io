@@ -1,0 +1,111 @@
+/* ============================================================
+   rotate.css —— 横屏提示层（v14 新建）
+   谁能改：豆包（新文件；要改先看 交接_规则.txt【九】）
+   依赖：变量在 scene.css 的 :root（--night / --ink / --gold / --dim / 安全区）
+   做什么：手机竖着打开时，压在所有东西上面，让访客把手机横过来。
+           z-index 95 —— 高于身份门(66)、面板(60)、toast(80)。
+   ============================================================ */
+
+.rotate{
+  position:fixed;inset:0;
+  /* 95 → 700：v17 豆包新建的 css\egg.css 里 .egg-open 是 400、.egg-page 是 500，
+     再留 95 就会被彩蛋层盖住，违反他任务书【四】第一条「#rotate 仍要在它上面（竖屏先让转手机）」。
+     本文件归我改，只动这一位数，其余层级（面板 60 / toast 80 / 彩蛋 400·500）全部照旧。 */
+  z-index:700;
+  display:none;                 /* 默认不出现，由 js 给 .on 才出来 */
+  align-items:center;justify-content:center;
+  padding:calc(24px + var(--sat)) calc(20px + var(--sar)) calc(24px + var(--sab)) calc(20px + var(--sal));
+  background:
+    radial-gradient(120% 80% at 50% 30%, rgba(240,192,96,.07), rgba(240,192,96,0) 62%),
+    rgba(5,7,13,.93);
+  -webkit-backdrop-filter:blur(7px);
+  backdrop-filter:blur(7px);
+  overscroll-behavior:contain;
+}
+.rotate.on{display:flex}
+
+.rotate-card{
+  width:100%;max-width:330px;
+  display:flex;flex-direction:column;align-items:center;
+  text-align:center;
+}
+
+/* ---------- 图标：竖手机 + 顺时针箭头 + 横手机，轻轻摆一下 ---------- */
+/*
+   图标本体（SVG 坐标）写在 index.html 里，那是豆包的文件，我不改它一个字，
+   下面这几条用样式层把"挤"的问题解掉：
+     · 原图竖手机占 x21~43 / y6~44，横手机占 x38~60 / y44~56.4，
+       两块在 x38~43 处角对角挨着，看着就是一团。
+     · 把横手机往右下让 3 个单位，两条边彻底分开，代价只是图标右边更满一点。
+   若以后要更彻底的画法（把竖手机整体上移 4、箭头缩短），得改 index.html 的
+   SVG 坐标 —— 你重画那版给我，我就把下面这段删掉。
+*/
+.rotate-icon{
+  width:88px;height:88px;
+  color:var(--gold);
+  display:flex;align-items:center;justify-content:center;
+  animation:rotateSwing 2.4s ease-in-out infinite;
+  transform-origin:50% 55%;
+}
+.rotate-icon svg{width:100%;height:100%;display:block;overflow:visible}
+/* 横手机轮廓 = SVG 里第 2 个 rect */
+.rotate-icon svg rect:nth-of-type(2){
+  transform:translate(2.6px,3px);
+  opacity:.62;                        /* 原 .5 在深底上太弱，几乎看不见"目标状态" */
+}
+/* 箭头两段 = 第 2、3 个 path，整体往左下挪 1 个单位，跟竖手机底边拉开 */
+.rotate-icon svg path:nth-of-type(2),
+.rotate-icon svg path:nth-of-type(3){
+  transform:translate(-1px,1.6px);
+}
+@keyframes rotateSwing{
+  0%,100%{transform:rotate(-5deg)}
+  50%{transform:rotate(5deg)}
+}
+
+.rotate-title{
+  margin:2px 0 0;                     /* 图标与标题之间留一口气 */
+  font-size:20px;font-weight:300;letter-spacing:.12em;
+  color:var(--ink);
+}
+.rotate-sub{
+  margin:12px 0 0;
+  font-size:13px;line-height:1.9;letter-spacing:.04em;
+  color:var(--dim);
+  /* 2026-12-31 千问修：竖屏 390 宽时这句「这一页是横着看的，烟花才铺得开。」左右被裁。
+     原因是 .rotate-card 有 max-width:330px，减去 .rotate 左右各 20px padding 后
+     实际可用 350px，但卡片自身没有内边距，13px×1.9 行高加字距的整句排下来正好越界。
+     收法：给副标题自己一条 max-width + 左右 6px 呼吸，让它自然折成两行，
+     不动 .rotate-card 的 max-width（那是图标与标题共用的宽度基准）。 */
+  max-width:296px;
+  padding:0 6px;
+}
+
+/* ---------- 出口：不强迫，给一个「就竖着看」 ---------- */
+.rotate-skip{
+  margin:26px 0 0;
+  min-height:44px;padding:0 22px;          /* 热区 ≥44 */
+  font-family:inherit;font-size:13px;letter-spacing:.1em;
+  color:rgba(244,241,232,.62);
+  background:transparent;
+  border:1px solid rgba(244,241,232,.2);
+  border-radius:999px;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  transition:border-color .2s ease,color .2s ease;
+}
+.rotate-skip:hover{border-color:rgba(244,241,232,.4);color:var(--ink)}
+.rotate-skip:active{border-color:rgba(240,192,96,.5);color:var(--gold)}
+
+/* ---------- 矮屏（横过来之前的小屏手机，竖着只剩 600 高）---------- */
+@media (max-height:560px){
+  .rotate-icon{width:64px;height:64px}
+  .rotate-title{font-size:17px}
+  .rotate-sub{margin-top:8px;font-size:12px}
+  .rotate-skip{margin-top:16px}
+}
+
+/* 竖着看的时候，内容还在下面跑，别让提示层的模糊把机身烫着 */
+@media (prefers-reduced-motion:reduce){
+  .rotate-icon{animation:none}
+}

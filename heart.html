@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<title>比心 · 动作识别</title>
+<!-- ============================================================
+     比心页（v1.1，2027-01-01）
+     ⚠️ 这是一个**独立页**，业主说了先别合进主站（index.html）。
+        将来合并时整页搬进去即可，不依赖主站任何 js/css。
+
+     分工（三方，边界写死，别越界）：
+       css\heart.css        千问  —— 拍立得相框、提示小字、出相纸动效、横屏适配
+                                     ★ 新增两个元素需要千问上样式（结构我已经写好了）：
+                                        1. #rotateTip  —— 竖着拿手机时盖全屏的「请横过来」提示
+                                           （JS 只在需要时把它 display 成 flex/none，
+                                             外观全靠 css；建议沿用主站 rotate 层的语汇）
+                                        2. #btnDownload —— 出相纸层里的「下载这张」按钮
+                                           （和 .heart-btn 同款即可，宽一点）
+                                     ★ 这两个的显隐由 js 控制，千问只写长相，别写 display:none 死。
+       js\heart.js          DeepSeek —— 摄像头 + MediaPipe + 比心判定，对外只暴露 window.HEART
+       js\heart_export.js   豆包  —— 把 HEART.snapshot() 拼成带白边的成品 PNG
+       js\heart_ui.js       豆包  —— 接线层：按钮 → HEART.start/stop，state → 提示文案，环境检测
+     三方唯一契约是 window.HEART 与 state 对象，写在 交接_规则.txt 的【十】。
+
+     ⚠️ 必须跑在 http(s) 或 localhost 下：
+        MediaPipe 的 wasm 和 .task 模型都是 fetch 下来的，file:// 双击会被 CORS 拦死。
+        上传到 GitHub Pages（https）完全没问题。
+        本机想试就双击根目录的「启动比心页.bat」。
+     ============================================================ -->
+<link rel="stylesheet" href="css/heart.css">
+<style>
+/* ------------------------------------------------------------
+   豆包加的**最小兜底**：只保证「竖着拿手机」这件事现在就能用，
+   不涉及任何美化。千问做横屏这一层时，下面这几行可以整段删掉/覆盖，
+   全部只有 #rotateTip 一层，没有 !important，不会压住 css\heart.css。
+   ------------------------------------------------------------ */
+#rotateTip{
+  position:fixed; inset:0; z-index:80;
+  flex-direction:column; align-items:center; justify-content:center; gap:10px;
+  background:#0b0d12; color:#e9e4d8; text-align:center; padding:24px;
+}
+#rotateTip .heart-rotate__title{margin:0; font-size:18px; letter-spacing:.14em}
+#rotateTip .heart-rotate__sub{margin:0; font-size:12px; color:rgba(233,228,216,.5); letter-spacing:.06em}
+#rotateTip .heart-rotate__icon{opacity:.75}
+#btnDownload{text-decoration:none}     /* <a> 默认带下划线，跟按钮不像一家人 */
+</style>
+</head>
+<body>
+
+<main class="heart-screen" id="screen">
+
+  <!-- 拍立得：白边由 CSS 画，窗口里放 video；导出的 PNG 也按同样的白边比例合成 -->
+  <figure class="polaroid" id="polaroid">
+    <div class="polaroid__win">
+      <video id="cam" playsinline muted autoplay></video>
+      <!-- 相机还没开时的空态（千问：给个好看的「等着」画面） -->
+      <div class="polaroid__idle" id="polaroidIdle">
+        <span class="polaroid__idleIcon">♡</span>
+        <span class="polaroid__idleText">相机还没开</span>
+      </div>
+      <!-- 快门白光 -->
+      <div class="polaroid__flash" id="flash" aria-hidden="true"></div>
+      <!-- 比心成立时的一圈暖光（JS 加 .is-heart 到 .polaroid 上） -->
+      <div class="polaroid__glow" aria-hidden="true"></div>
+    </div>
+    <figcaption class="polaroid__caption" id="capDate">2027.01.01</figcaption>
+  </figure>
+
+  <!-- 右侧信息列（外援加的包裹层，id 一个没动）：
+       以前提示和按钮是 flex 的两个独立子项，各按内容宽，横屏整组偏左、右边空一大块；
+       包成一列后它能撑开剩余宽度，提示在上、按钮在下，整组和相框一起居中。 -->
+  <div class="heart-side">
+    <!-- 小字提示：就在相框旁边（业主原话「有个小字在旁边识别这个动作是否到位」） -->
+    <aside class="heart-hint" id="hint" aria-live="polite">
+      <span class="heart-hint__dot" id="hintDot"></span>
+      <span class="heart-hint__text" id="hintText">按「开相机」开始</span>
+    </aside>
+
+    <!-- 加载期极细进度条：宽度由 heart.js 写的 CSS 变量 --load(0~1) 驱动，
+         没在加载（0 或 1）时自动淡出，见 css/heart.css .heart-loadbar -->
+    <div class="heart-loadbar" aria-hidden="true"><span class="heart-loadbar__fill"></span></div>
+
+    <div class="heart-actions">
+      <button class="heart-btn heart-btn--main" id="btnStart" type="button">开相机</button>
+      <button class="heart-btn" id="btnShot" type="button" disabled>保存这张</button>
+    </div>
+  </div>
+
+</main>
+
+<!-- 横屏提醒：手机竖着拿时盖上来（业主：我手机看的是横版的）。
+     显隐由 js 控制 style.display，样式归千问 -->
+<div class="heart-rotate" id="rotateTip" role="alert" style="display:none">
+  <div class="heart-rotate__icon" aria-hidden="true">
+    <svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor"
+         stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="20" y="6" width="24" height="40" rx="4"/>
+      <path d="M28 50h8"/>
+      <path d="M50 40a18 18 0 0 0-14-17"/>
+      <path d="M36 19l-4 4 4 4"/>
+    </svg>
+  </div>
+  <p class="heart-rotate__title">把手机横过来</p>
+  <p class="heart-rotate__sub">横屏才好比心，也才装得下这张相纸</p>
+</div>
+
+<!-- 出相纸：快门之后这张「相片」从相框里吐出来，可长按保存（iOS/微信唯一可靠办法） -->
+<div class="heart-result" id="result">
+  <img class="heart-result__img" id="resultImg" alt="比心照片">
+  <p class="heart-result__tip" id="resultTip">长按这张图，保存到相册</p>
+  <div class="heart-result__acts">
+    <a class="heart-btn" id="btnDownload" download="比心-2027.png" style="display:none">下载这张</a>
+    <button class="heart-btn" id="btnBack" type="button">再来一张</button>
+  </div>
+</div>
+
+<!-- 加载顺序不能乱：heart.js（DeepSeek）先定义 window.HEART，export 再依赖它，ui 最后接线 -->
+<script src="js/heart.js"></script>
+<script src="js/heart_export.js"></script>
+<script src="js/heart_ui.js"></script>
+</body>
+</html>
